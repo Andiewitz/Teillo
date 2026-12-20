@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,14 +53,18 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.attendance.AttendeeUiState
 import com.example.domain.attendance.LogFilter
+import com.example.domain.attendance.RoomLogEntry
 import com.example.domain.attendance.TimeFormatters
 import com.example.ui.components.AmbientTintBackground
 import com.example.ui.components.CupertinoSegmentedBar
 import com.example.ui.components.InsetGroupedSection
 import com.example.ui.components.InsetHairlineDivider
-import com.example.ui.components.RoomLogRowCard
+import com.example.ui.components.SwipeableLogRow
 import com.example.ui.components.WeeklyActivityCard
+import com.example.ui.components.iosLinkClickable
+import com.example.ui.components.tactileClickable
 import com.example.ui.icons.TeilloIcons
+import com.example.ui.theme.TeilloMotion
 import com.example.ui.theme.TeilloTheme
 
 /**
@@ -74,10 +82,18 @@ fun LogsScreen(
     onSelectRoomFilter: (String?) -> Unit,
     onClearFilters: () -> Unit,
     onOpenLogDetail: (String) -> Unit,
+    onDeleteLog: (String) -> Unit,
+    showTopPillClearance: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = TeilloTheme.colors
+    val context = LocalContext.current
     var roomMenuExpanded by remember { mutableStateOf(false) }
+    val topClearance by animateDpAsState(
+        targetValue = if (showTopPillClearance) 64.dp else 12.dp,
+        animationSpec = TeilloMotion.dpSpring(),
+        label = "logs_top_pill_clearance",
+    )
 
     val weeklyBars = remember(uiState.logs, nowMillis / 60_000L) {
         uiState.weeklyActivityBars(nowMillis)
@@ -124,7 +140,7 @@ fun LogsScreen(
             contentPadding = PaddingValues(
                 start = 22.dp,
                 end = 22.dp,
-                top = 12.dp,
+                top = topClearance,
                 bottom = 112.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -159,58 +175,43 @@ fun LogsScreen(
                             )
                         }
 
-                        Box {
-                            Row(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clickable { roomMenuExpanded = true }
-                                    .padding(horizontal = 6.dp)
-                                    .testTag("logs_room_filter_trigger"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Text(
-                                    text = activeRoomFilterName,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = colors.accentBlue,
-                                )
-                                Icon(
-                                    imageVector = TeilloIcons.ChevronDown,
-                                    contentDescription = "Filter by room",
-                                    tint = colors.accentBlue,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Box {
+                                Row(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .iosLinkClickable { roomMenuExpanded = true }
+                                        .padding(horizontal = 6.dp)
+                                        .testTag("logs_room_filter_trigger"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Text(
+                                        text = activeRoomFilterName,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = colors.accentBlue,
+                                    )
+                                    Icon(
+                                        imageVector = TeilloIcons.ChevronDown,
+                                        contentDescription = "Filter by room",
+                                        tint = colors.accentBlue,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
 
-                            DropdownMenu(
-                                expanded = roomMenuExpanded,
-                                onDismissRequest = { roomMenuExpanded = false },
-                                containerColor = colors.cardSurface,
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Rooms", color = colors.textPrimary) },
-                                    trailingIcon = if (selectedRoomFilterId == null) {
-                                        {
-                                            Icon(
-                                                imageVector = TeilloIcons.Check,
-                                                contentDescription = "Selected",
-                                                tint = colors.accentBlue,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    } else null,
-                                    onClick = {
-                                        onSelectRoomFilter(null)
-                                        roomMenuExpanded = false
-                                    },
-                                )
-                                uiState.rooms.forEach { room ->
-                                    val selected = selectedRoomFilterId == room.id
+                                DropdownMenu(
+                                    expanded = roomMenuExpanded,
+                                    onDismissRequest = { roomMenuExpanded = false },
+                                    containerColor = colors.cardSurface,
+                                ) {
                                     DropdownMenuItem(
-                                        text = { Text(room.name, color = colors.textPrimary) },
-                                        trailingIcon = if (selected) {
+                                        text = { Text("All Rooms", color = colors.textPrimary) },
+                                        trailingIcon = if (selectedRoomFilterId == null) {
                                             {
                                                 Icon(
                                                     imageVector = TeilloIcons.Check,
@@ -221,11 +222,55 @@ fun LogsScreen(
                                             }
                                         } else null,
                                         onClick = {
-                                            onSelectRoomFilter(room.id)
+                                            onSelectRoomFilter(null)
                                             roomMenuExpanded = false
                                         },
                                     )
+                                    uiState.rooms.forEach { room ->
+                                        val selected = selectedRoomFilterId == room.id
+                                        DropdownMenuItem(
+                                            text = { Text(room.name, color = colors.textPrimary) },
+                                            trailingIcon = if (selected) {
+                                                {
+                                                    Icon(
+                                                        imageVector = TeilloIcons.Check,
+                                                        contentDescription = "Selected",
+                                                        tint = colors.accentBlue,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            } else null,
+                                            onClick = {
+                                                onSelectRoomFilter(room.id)
+                                                roomMenuExpanded = false
+                                            },
+                                        )
+                                    }
                                 }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .iosLinkClickable {
+                                        shareLogsSummary(
+                                            context = context,
+                                            entries = filteredLogs,
+                                            filterLabel = selectedFilter.label,
+                                            roomLabel = activeRoomFilterName,
+                                            nowMillis = nowMillis,
+                                            totalMinutes = filteredMinutes,
+                                        )
+                                    }
+                                    .testTag("logs_share_button"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = TeilloIcons.Share,
+                                    contentDescription = "Share attendance summary",
+                                    tint = colors.accentBlue,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     }
@@ -299,9 +344,9 @@ fun LogsScreen(
                         Box(
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
+                                .tactileClickable(pressedScale = 0.94f, onClick = onClearFilters)
                                 .clip(CircleShape)
                                 .background(colors.accentBlueSoft)
-                                .clickable(onClick = onClearFilters)
                                 .padding(horizontal = 22.dp)
                                 .testTag("logs_clear_filters_button"),
                             contentAlignment = Alignment.Center,
@@ -331,10 +376,12 @@ fun LogsScreen(
                             },
                         ) {
                             entries.forEachIndexed { index, entry ->
-                                RoomLogRowCard(
+                                SwipeableLogRow(
                                     entry = entry,
                                     nowMillis = nowMillis,
+                                    hapticsEnabled = uiState.preferences.hapticsEnabled,
                                     onClick = { onOpenLogDetail(entry.id) },
+                                    onDelete = { onDeleteLog(entry.id) },
                                 )
                                 if (index < entries.lastIndex) {
                                     InsetHairlineDivider(startPadding = 64.dp)
@@ -346,4 +393,45 @@ fun LogsScreen(
             }
         }
     }
+}
+
+private fun shareLogsSummary(
+    context: Context,
+    entries: List<RoomLogEntry>,
+    filterLabel: String,
+    roomLabel: String,
+    nowMillis: Long,
+    totalMinutes: Long,
+) {
+    val header = "Teilo Attendance Summary"
+    val scopeLine = "Filter: $filterLabel · $roomLabel"
+    val totalLine = "Total: ${if (entries.size == 1) "1 visit" else "${entries.size} visits"} · ${TimeFormatters.formatMinutesSummary(totalMinutes)}"
+    val body = if (entries.isEmpty()) {
+        "No matching visits to share yet."
+    } else {
+        entries.joinToString(separator = "\n") { entry ->
+            val date = TimeFormatters.formatShortDate(entry.checkInEpochMillis)
+            val start = TimeFormatters.formatClockTime(entry.checkInEpochMillis)
+            val end = entry.checkOutEpochMillis?.let(TimeFormatters::formatClockTime) ?: "Now"
+            val duration = if (entry.isActive) {
+                "${TimeFormatters.formatElapsedTimer(entry.durationSeconds(nowMillis))} (active)"
+            } else {
+                TimeFormatters.formatDurationSummary(entry.durationSeconds(nowMillis))
+            }
+            val notePart = entry.note?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
+            "• $date · ${entry.room.name} ($start–$end, $duration)$notePart"
+        }
+    }
+    val report = "$header\n$scopeLine\n$totalLine\n\n$body"
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, header)
+        putExtra(Intent.EXTRA_TEXT, report)
+    }
+    val chooser = Intent.createChooser(sendIntent, "Share attendance summary").apply {
+        if (context !is android.app.Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    context.startActivity(chooser)
 }

@@ -53,6 +53,9 @@ interface MainShellComponent {
     fun onClearLogFilters()
     fun onOpenLogDetail(logId: String)
     fun onUpdatePreferences(transform: (AttendeePreferences) -> AttendeePreferences)
+    fun onDeleteLog(logId: String)
+    fun onPerformUndo()
+    fun onDismissUndo()
     fun onClearFeedback()
 }
 
@@ -61,6 +64,7 @@ interface LogDetailComponent {
     val uiState: StateFlow<AttendeeUiState>
 
     fun onToggleCheckIn(): Boolean
+    fun onUpdateNote(note: String)
     fun onBackClicked()
 }
 
@@ -159,6 +163,18 @@ private class DefaultMainShellComponent(
         repository.updatePreferences(transform)
     }
 
+    override fun onDeleteLog(logId: String) {
+        repository.deleteLog(logId)
+    }
+
+    override fun onPerformUndo() {
+        repository.performUndo()
+    }
+
+    override fun onDismissUndo() {
+        repository.dismissUndo()
+    }
+
     override fun onClearFeedback() {
         repository.clearFeedbackMessage()
     }
@@ -174,6 +190,10 @@ private class DefaultLogDetailComponent(
     override val uiState: StateFlow<AttendeeUiState> = repository.state
 
     override fun onToggleCheckIn(): Boolean = repository.toggleCheckIn()
+
+    override fun onUpdateNote(note: String) {
+        repository.updateLogNote(logId, note)
+    }
 
     override fun onBackClicked() {
         onNavigateBack()

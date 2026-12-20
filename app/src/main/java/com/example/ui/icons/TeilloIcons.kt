@@ -562,4 +562,126 @@ object TeilloIcons {
             }
         }
     }
+
+    val Share: ImageVector by lazy {
+        duotoneIcon("TeilloShare") {
+            // Soft tray base fill
+            duotoneFill(alpha = 0.22f) {
+                moveTo(5.5f, 11.5f)
+                lineTo(18.5f, 11.5f)
+                lineTo(18.5f, 18.2f)
+                curveTo(18.5f, 19.2f, 17.7f, 20f, 16.7f, 20f)
+                lineTo(7.3f, 20f)
+                curveTo(6.3f, 20f, 5.5f, 19.2f, 5.5f, 18.2f)
+                close()
+            }
+            // Tray outline
+            roundedStroke {
+                moveTo(5.5f, 12.2f)
+                lineTo(5.5f, 18.2f)
+                curveTo(5.5f, 19.2f, 6.3f, 20f, 7.3f, 20f)
+                lineTo(16.7f, 20f)
+                curveTo(17.7f, 20f, 18.5f, 19.2f, 18.5f, 18.2f)
+                lineTo(18.5f, 12.2f)
+            }
+            // Upward share arrow
+            roundedStroke(width = 2.0f) {
+                moveTo(12f, 14.5f)
+                lineTo(12f, 4.4f)
+            }
+            roundedStroke(width = 2.0f) {
+                moveTo(8.3f, 8.1f)
+                lineTo(12f, 4.4f)
+                lineTo(15.7f, 8.1f)
+            }
+        }
+    }
+
+    val Trash: ImageVector by lazy {
+        duotoneIcon("TeilloTrash") {
+            duotoneFill(alpha = 0.26f) {
+                moveTo(6.5f, 7.5f)
+                lineTo(17.5f, 7.5f)
+                lineTo(16.6f, 18.6f)
+                curveTo(16.5f, 19.6f, 15.7f, 20.3f, 14.7f, 20.3f)
+                lineTo(9.3f, 20.3f)
+                curveTo(8.3f, 20.3f, 7.5f, 19.6f, 7.4f, 18.6f)
+                close()
+            }
+            // Lid
+            roundedStroke {
+                moveTo(4.5f, 7.2f)
+                lineTo(19.5f, 7.2f)
+            }
+            roundedStroke(width = 1.75f) {
+                moveTo(9.2f, 7.2f)
+                lineTo(9.2f, 5.1f)
+                curveTo(9.2f, 4.4f, 9.8f, 3.8f, 10.5f, 3.8f)
+                lineTo(13.5f, 3.8f)
+                curveTo(14.2f, 3.8f, 14.8f, 4.4f, 14.8f, 5.1f)
+                lineTo(14.8f, 7.2f)
+            }
+            // Basket outline
+            roundedStroke {
+                moveTo(6.5f, 7.5f)
+                lineTo(7.4f, 18.6f)
+                curveTo(7.5f, 19.6f, 8.3f, 20.3f, 9.3f, 20.3f)
+                lineTo(14.7f, 20.3f)
+                curveTo(15.7f, 20.3f, 16.5f, 19.6f, 16.6f, 18.6f)
+                lineTo(17.5f, 7.5f)
+            }
+            roundedStroke(width = 1.65f) {
+                moveTo(10.3f, 11.2f)
+                lineTo(10.5f, 16.6f)
+            }
+            roundedStroke(width = 1.65f) {
+                moveTo(13.7f, 11.2f)
+                lineTo(13.5f, 16.6f)
+            }
+        }
+    }
+
+    val Undo: ImageVector by lazy {
+        duotoneIcon("TeilloUndo") {
+            roundedStroke(width = 2.0f) {
+                moveTo(8.2f, 6.2f)
+                lineTo(4.5f, 9.9f)
+                lineTo(8.2f, 13.6f)
+            }
+            roundedStroke(width = 2.0f) {
+                moveTo(4.8f, 9.9f)
+                lineTo(14.2f, 9.9f)
+                curveTo(17.1f, 9.9f, 19.5f, 12.1f, 19.5f, 14.9f)
+                curveTo(19.5f, 17.7f, 17.1f, 19.8f, 14.2f, 19.8f)
+                lineTo(11f, 19.8f)
+            }
+        }
+    }
+
+    val Edit: ImageVector by lazy {
+        duotoneIcon("TeilloEdit") {
+            duotoneFill(alpha = 0.25f) {
+                moveTo(4.8f, 19.2f)
+                lineTo(5.8f, 14.4f)
+                lineTo(15.2f, 5f)
+                lineTo(19f, 8.8f)
+                lineTo(9.6f, 18.2f)
+                close()
+            }
+            roundedStroke(width = 1.85f) {
+                moveTo(4.8f, 19.2f)
+                lineTo(5.8f, 14.4f)
+                lineTo(15.2f, 5f)
+                curveTo(15.9f, 4.3f, 17.1f, 4.3f, 17.8f, 5f)
+                lineTo(19f, 6.2f)
+                curveTo(19.7f, 6.9f, 19.7f, 8.1f, 19f, 8.8f)
+                lineTo(9.6f, 18.2f)
+                close()
+            }
+            roundedStroke(width = 1.65f) {
+                moveTo(13.2f, 7f)
+                lineTo(17f, 10.8f)
+            }
+        }
+    }
 }

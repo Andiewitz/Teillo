@@ -139,7 +139,7 @@ fun RoomPickerSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 58.dp)
-                            .clickable {
+                            .tactileClickable(pressedScale = 0.985f, pressedAlpha = 0.86f) {
                                 onSelectRoom(room)
                                 onDismiss()
                             }

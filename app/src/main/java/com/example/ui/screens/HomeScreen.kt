@@ -84,6 +84,8 @@ import com.example.domain.attendance.TimeFormatters
 import com.example.ui.components.AmbientTintBackground
 import com.example.ui.components.GlossyAvatarBadge
 import com.example.ui.components.RoomPickerSheet
+import com.example.ui.components.iosLinkClickable
+import com.example.ui.components.tactileClickable
 import com.example.ui.icons.TeilloIcons
 import com.example.ui.theme.TeilloMotion
 import com.example.ui.theme.TeilloTheme
@@ -170,6 +172,7 @@ fun HomeScreen(
                         BreezeMascotStage(
                             isCheckedIn = uiState.isCheckedIn,
                             isDark = isDarkActive,
+                            goalProgress = goalProgress,
                             size = mascotSize,
                             onTap = onToggleCheckIn,
                         )
@@ -236,6 +239,7 @@ fun HomeScreen(
                     BreezeMascotStage(
                         isCheckedIn = uiState.isCheckedIn,
                         isDark = isDarkActive,
+                        goalProgress = goalProgress,
                         size = mascotSize,
                         onTap = onToggleCheckIn,
                     )
@@ -318,11 +322,11 @@ private fun AeoliaTopBar(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Whisper-soft room selector link with chevron
+            // Whisper-soft room selector link with Apple-style alpha press feedback
             Row(
                 modifier = Modifier
                     .heightIn(min = 32.dp)
-                    .clickable(onClick = onOpenRoomPicker)
+                    .iosLinkClickable(onClick = onOpenRoomPicker)
                     .testTag("home_room_selector_pill"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -354,8 +358,8 @@ private fun AeoliaTopBar(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .tactileClickable(pressedScale = 0.89f, onClick = onAvatarClick)
                 .clip(CircleShape)
-                .clickable(onClick = onAvatarClick)
                 .testTag("home_profile_avatar"),
             contentAlignment = Alignment.Center,
         ) {
@@ -378,6 +382,7 @@ private fun AeoliaTopBar(
 private fun BreezeMascotStage(
     isCheckedIn: Boolean,
     isDark: Boolean,
+    goalProgress: Float,
     size: Dp,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
@@ -408,22 +413,108 @@ private fun BreezeMascotStage(
         label = "mascot_halo_color",
     )
 
+    // One-shot breeze ripple expanding outward whenever user checks in
+    val rippleProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(isCheckedIn) {
+        if (isCheckedIn) {
+            rippleProgress.snapTo(0f)
+            rippleProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 720, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            )
+        } else {
+            rippleProgress.snapTo(0f)
+        }
+    }
+
+    // Gentle pastel breeze sparkle burst when hitting 100% daily goal (or tapping mascot at goal)
+    val goalReached = goalProgress >= 1f
+    var wasGoalReached by remember { mutableStateOf(false) }
+    var sparkleTrigger by remember { mutableStateOf(0) }
+    val sparkleProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+
+    LaunchedEffect(goalReached) {
+        if (goalReached && !wasGoalReached) {
+            sparkleTrigger++
+        }
+        wasGoalReached = goalReached
+    }
+
+    LaunchedEffect(sparkleTrigger) {
+        if (sparkleTrigger > 0) {
+            sparkleProgress.snapTo(0f)
+            sparkleProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            )
+        }
+    }
+
+    val sparkleColors = remember(colors.candyMint, colors.candySky, colors.candyHoney) {
+        listOf(colors.candyMint.top, colors.candySky.top, colors.candyHoney.top)
+    }
+
     Box(
         modifier = modifier
             .size(size)
             .graphicsLayer {
                 scaleX = pressScale
-                scaleY = pressScale
+                scaleY = scaleX
                 translationY = bobOffsetY.dp.toPx()
             }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onTap,
+                onClick = {
+                    if (goalReached) sparkleTrigger++
+                    onTap()
+                },
             )
             .testTag("home_mascot_stage"),
         contentAlignment = Alignment.Center,
     ) {
+        // Expanding soft sea-glass breeze ripple on check-in
+        if (rippleProgress.value > 0f && rippleProgress.value < 1f) {
+            val rp = rippleProgress.value
+            Box(
+                modifier = Modifier
+                    .fillMaxSize(0.62f + rp * 0.56f)
+                    .graphicsLayer { alpha = (1f - rp) * 0.65f }
+                    .clip(CircleShape)
+                    .border(
+                        width = (2.5f * (1f - rp)).dp,
+                        color = colors.candyMint.top,
+                        shape = CircleShape,
+                    ),
+            )
+        }
+
+        // Delicate ambient pastel droplets drifting up when daily goal reaches 100%
+        if (sparkleProgress.value > 0f && sparkleProgress.value < 1f) {
+            val sp = sparkleProgress.value
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                val baseRadius = this.size.minDimension * 0.34f
+                val fadeAlpha = (1f - sp).coerceIn(0f, 1f) * 0.88f
+                val anglesDeg = listOf(-142.0, -112.0, -84.0, -56.0, -28.0, 12.0, 165.0, 198.0, -168.0)
+                anglesDeg.forEachIndexed { idx, deg ->
+                    val rad = Math.toRadians(deg)
+                    val travel = baseRadius + (sp * this.size.minDimension * (0.16f + (idx % 3) * 0.055f))
+                    val liftY = sp * (18f + (idx % 4) * 9f).dp.toPx()
+                    val pos = Offset(
+                        x = center.x + (kotlin.math.cos(rad) * travel).toFloat(),
+                        y = center.y + (kotlin.math.sin(rad) * travel).toFloat() - liftY,
+                    )
+                    val dotRadius = ((if (idx % 2 == 0) 5.0f else 3.4f) * (1f - sp * 0.45f)).dp.toPx()
+                    drawCircle(
+                        color = sparkleColors[idx % sparkleColors.size].copy(alpha = fadeAlpha),
+                        radius = dotRadius,
+                        center = pos,
+                    )
+                }
+            }
+        }
+
         // Soft ethereal breeze aura behind the cloud buddy (also acts as moonlit halo in dark mode)
         Box(
             modifier = Modifier
@@ -607,8 +698,8 @@ private fun BreezeActionPill(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = TeilloMotion.interactiveSpring(),
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = if (isPressed) TeilloMotion.pressSpring() else TeilloMotion.overshootSpring(),
         label = "breeze_pill_scale",
     )
     val startColor by animateColorAsState(
@@ -687,7 +778,10 @@ private fun BreezeActionPill(
         AnimatedContent(
             targetState = isCheckedIn,
             transitionSpec = {
-                fadeIn(TeilloMotion.snappySpring()) togetherWith fadeOut(TeilloMotion.snappySpring())
+                (fadeIn(TeilloMotion.snappySpring()) + scaleIn(TeilloMotion.popSpring(), initialScale = 0.80f))
+                    .togetherWith(
+                        fadeOut(TeilloMotion.pressSpring()) + scaleOut(TeilloMotion.pressSpring(), targetScale = 0.88f),
+                    )
             },
             label = "breeze_pill_content",
         ) { checkedIn ->
@@ -752,7 +846,7 @@ private fun QuietSummaryCloudCard(
                 color = colors.cardSpecularBorder,
                 shape = cardShape,
             )
-            .clickable(onClick = onClick)
+            .tactileClickable(pressedScale = 0.97f, pressedAlpha = 0.93f, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp)
             .testTag("home_quiet_summary_card"),
         verticalAlignment = Alignment.CenterVertically,

@@ -97,6 +97,22 @@ data class AttendeePreferences(
     val darkAppearanceOverride: Boolean? = false,
 )
 
+sealed interface UndoBannerAction {
+    val message: String
+
+    data class RestoreDeletedLog(
+        val entry: RoomLogEntry,
+        val originalIndex: Int,
+        override val message: String = "Removed ${entry.room.name}",
+    ) : UndoBannerAction
+
+    data class UndoCheckOut(
+        val logId: String,
+        val roomName: String,
+        override val message: String = "Checked out of $roomName",
+    ) : UndoBannerAction
+}
+
 data class AttendeeUiState(
     val profile: AttendeeProfile,
     val rooms: List<RoomInfo>,
@@ -105,6 +121,7 @@ data class AttendeeUiState(
     val streakDays: Int,
     val preferences: AttendeePreferences,
     val lastFeedbackMessage: String? = null,
+    val pendingUndo: UndoBannerAction? = null,
 ) {
     val activeLog: RoomLogEntry?
         get() = logs.firstOrNull { it.isActive }

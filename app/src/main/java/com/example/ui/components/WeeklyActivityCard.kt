@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -201,18 +202,26 @@ fun WeeklyActivityCard(
                         val targetRatio = (bar.totalMinutes.toFloat() / maxScaleMinutes).coerceIn(0.10f, 1f)
                         val animatedRatio by animateFloatAsState(
                             targetValue = targetRatio,
-                            animationSpec = TeilloMotion.snappySpring(),
+                            animationSpec = TeilloMotion.overshootSpring(),
                             label = "coastal_bar_$index",
+                        )
+                        val barScaleX by animateFloatAsState(
+                            targetValue = if (isHighlighted && selectedDayIndex != null) 1.14f else 1f,
+                            animationSpec = TeilloMotion.popSpring(),
+                            label = "coastal_bar_scalex_$index",
+                        )
+                        val barAlpha by animateFloatAsState(
+                            targetValue = if (selectedDayIndex == null || isHighlighted) 1f else 0.56f,
+                            animationSpec = TeilloMotion.snappySpring(),
+                            label = "coastal_bar_alpha_$index",
                         )
                         val pillShape = RoundedCornerShape(10.dp)
 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
+                                .graphicsLayer { alpha = barAlpha }
+                                .tactileClickable(pressedScale = 0.92f, pressedAlpha = 0.9f) {
                                     selectedDayIndex = if (selectedDayIndex == index) null else index
                                 }
                                 .testTag("weekly_bar_$index"),
@@ -223,13 +232,14 @@ fun WeeklyActivityCard(
                                 modifier = Modifier
                                     .width(20.dp)
                                     .height((68f * animatedRatio).dp)
+                                    .graphicsLayer { scaleX = barScaleX }
                                     .then(
                                         if (isHighlighted) {
                                             Modifier.shadow(
-                                                elevation = 6.dp,
+                                                elevation = 7.dp,
                                                 shape = pillShape,
-                                                ambientColor = barGradient.glow.copy(alpha = 0.45f),
-                                                spotColor = barGradient.glow.copy(alpha = 0.45f),
+                                                ambientColor = barGradient.glow.copy(alpha = 0.5f),
+                                                spotColor = barGradient.glow.copy(alpha = 0.5f),
                                             )
                                         } else {
                                             Modifier
@@ -242,8 +252,8 @@ fun WeeklyActivityCard(
                                                 listOf(barGradient.top, barGradient.bottom)
                                             } else {
                                                 listOf(
-                                                    colors.ambientSky.copy(alpha = 0.70f),
-                                                    colors.ambientMint.copy(alpha = 0.65f),
+                                                    colors.ambientSky.copy(alpha = 0.72f),
+                                                    colors.ambientMint.copy(alpha = 0.68f),
                                                 )
                                             },
                                         ),

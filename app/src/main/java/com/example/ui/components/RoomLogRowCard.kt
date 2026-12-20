@@ -51,7 +51,7 @@ fun RoomLogRowCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 62.dp)
-            .clickable(onClick = onClick)
+            .tactileClickable(pressedScale = 0.98f, pressedAlpha = 0.86f, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("room_log_row_${entry.id}"),
         verticalAlignment = Alignment.CenterVertically,

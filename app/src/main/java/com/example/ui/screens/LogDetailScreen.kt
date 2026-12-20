@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,11 +27,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,8 +59,11 @@ import com.example.ui.components.InsetGroupedSection
 import com.example.ui.components.InsetHairlineDivider
 import com.example.ui.components.SystemIconTile
 import com.example.ui.components.candyGradient
+import com.example.ui.components.iosLinkClickable
 import com.example.ui.components.systemIcon
+import com.example.ui.components.tactileClickable
 import com.example.ui.icons.TeilloIcons
+import com.example.ui.theme.TeilloMotion
 import com.example.ui.theme.TeilloTheme
 import kotlinx.coroutines.delay
 
@@ -108,7 +118,7 @@ fun LogDetailScreen(
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .heightIn(min = 48.dp)
-                        .clickable(onClick = component::onBackClicked)
+                        .iosLinkClickable(onClick = component::onBackClicked)
                         .testTag("log_detail_back_button"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -255,13 +265,13 @@ fun LogDetailScreen(
                             value = entry.methodLabel,
                         )
 
-                        if (!entry.note.isNullOrBlank()) {
-                            InsetHairlineDivider(startPadding = 18.dp)
-                            DetailKeyValueRow(
-                                label = "Note",
-                                value = entry.note,
-                            )
-                        }
+                        InsetHairlineDivider(startPadding = 18.dp)
+
+                        EditableNoteRow(
+                            note = entry.note,
+                            hapticsEnabled = uiState.preferences.hapticsEnabled,
+                            onSaveNote = component::onUpdateNote,
+                        )
                     }
                 }
 
@@ -271,6 +281,12 @@ fun LogDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(56.dp)
+                                .tactileClickable(pressedScale = 0.945f) {
+                                    if (uiState.preferences.hapticsEnabled) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                    component.onToggleCheckIn()
+                                }
                                 .shadow(
                                     elevation = 10.dp,
                                     shape = CircleShape,
@@ -283,12 +299,6 @@ fun LogDetailScreen(
                                         colors = listOf(colors.heroActiveStart, colors.heroActiveEnd),
                                     ),
                                 )
-                                .clickable {
-                                    if (uiState.preferences.hapticsEnabled) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    component.onToggleCheckIn()
-                                }
                                 .testTag("log_detail_checkout_button"),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -313,6 +323,154 @@ fun LogDetailScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditableNoteRow(
+    note: String?,
+    hapticsEnabled: Boolean,
+    onSaveNote: (String) -> Unit,
+) {
+    val colors = TeilloTheme.colors
+    val haptics = LocalHapticFeedback.current
+    var isEditing by remember { mutableStateOf(false) }
+    var draftText by remember(note, isEditing) { mutableStateOf(note.orEmpty()) }
+
+    AnimatedContent(
+        targetState = isEditing,
+        transitionSpec = {
+            fadeIn(TeilloMotion.snappySpring()) togetherWith fadeOut(TeilloMotion.pressSpring())
+        },
+        label = "detail_note_edit_mode",
+    ) { editing ->
+        if (editing) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Note",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = colors.textSecondary,
+                )
+                OutlinedTextField(
+                    value = draftText,
+                    onValueChange = { if (it.length <= 160) draftText = it },
+                    placeholder = {
+                        Text(
+                            text = "What did you work on?",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textTertiary,
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
+                    maxLines = 3,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.accentBlue,
+                        unfocusedBorderColor = colors.separator,
+                        focusedContainerColor = colors.cardElevated,
+                        unfocusedContainerColor = colors.cardElevated,
+                        cursorColor = colors.accentBlue,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("detail_note_input"),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .iosLinkClickable {
+                                draftText = note.orEmpty()
+                                isEditing = false
+                            }
+                            .padding(horizontal = 14.dp)
+                            .testTag("detail_note_cancel_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Cancel",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = colors.textSecondary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .tactileClickable(pressedScale = 0.93f) {
+                                if (hapticsEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                                onSaveNote(draftText)
+                                isEditing = false
+                            }
+                            .padding(vertical = 6.dp)
+                            .clip(CircleShape)
+                            .background(colors.accentBlue)
+                            .padding(horizontal = 18.dp)
+                            .testTag("detail_note_save_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Save",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 54.dp)
+                    .tactileClickable(pressedScale = 0.985f, pressedAlpha = 0.86f) {
+                        isEditing = true
+                    }
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .testTag("detail_note_edit_trigger"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Note",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = note?.takeIf { it.isNotBlank() } ?: "Add a note…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (note.isNullOrBlank()) colors.textTertiary else colors.textSecondary,
+                    )
+                }
+                Icon(
+                    imageVector = TeilloIcons.Edit,
+                    contentDescription = "Edit note",
+                    tint = colors.accentBlue,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

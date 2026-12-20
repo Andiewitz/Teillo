@@ -1,8 +1,18 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,12 +34,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,27 +62,34 @@ import com.example.ui.components.GlossyAvatarBadge
 import com.example.ui.components.InsetGroupedSection
 import com.example.ui.components.InsetHairlineDivider
 import com.example.ui.components.SystemIconTile
+import com.example.ui.components.TeiloFluidSwitch
 import com.example.ui.components.candyGradient
 import com.example.ui.components.systemIcon
+import com.example.ui.components.tactileClickable
 import com.example.ui.icons.TeilloIcons
 import com.example.ui.theme.CandyGradient
+import com.example.ui.theme.TeilloMotion
 import com.example.ui.theme.TeilloTheme
-import io.github.robinpcrd.cupertino.adaptive.AdaptiveSwitch
-import io.github.robinpcrd.cupertino.adaptive.ExperimentalAdaptiveApi
+import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalAdaptiveApi::class)
 @Composable
 fun ProfileScreen(
     uiState: AttendeeUiState,
     nowMillis: Long,
     isDarkActive: Boolean,
     onUpdatePreferences: ((AttendeePreferences) -> AttendeePreferences) -> Unit,
+    showTopPillClearance: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = TeilloTheme.colors
     val totalMinutes = uiState.totalMinutesLogged(nowMillis)
     val hoursDisplay = TimeFormatters.formatMinutesSummary(totalMinutes)
     val dailyGoalLabel = TimeFormatters.formatMinutesSummary(uiState.preferences.dailyGoalMinutes.toLong())
+    val topClearance by animateDpAsState(
+        targetValue = if (showTopPillClearance) 64.dp else 12.dp,
+        animationSpec = TeilloMotion.dpSpring(),
+        label = "profile_top_pill_clearance",
+    )
 
     AmbientTintBackground(
         isCheckedIn = uiState.isCheckedIn,
@@ -81,7 +105,7 @@ fun ProfileScreen(
             contentPadding = PaddingValues(
                 start = 22.dp,
                 end = 22.dp,
-                top = 12.dp,
+                top = topClearance,
                 bottom = 112.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -114,11 +138,16 @@ fun ProfileScreen(
                 ) {
                     uiState.rooms.forEachIndexed { index, room ->
                         val isDefault = uiState.preferences.defaultRoomId == room.id
+                        val checkScale by animateFloatAsState(
+                            targetValue = if (isDefault) 1f else 0f,
+                            animationSpec = TeilloMotion.popSpring(),
+                            label = "default_room_check_${room.id}",
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
-                                .clickable {
+                                .tactileClickable(pressedScale = 0.985f, pressedAlpha = 0.86f) {
                                     onUpdatePreferences { it.copy(defaultRoomId = room.id) }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -149,12 +178,17 @@ fun ProfileScreen(
                                     color = colors.textSecondary,
                                 )
                             }
-                            if (isDefault) {
+                            if (checkScale > 0.02f) {
                                 Icon(
                                     imageVector = TeilloIcons.Check,
                                     contentDescription = "Default room selected",
                                     tint = colors.accentBlue,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer {
+                                            scaleX = checkScale
+                                            scaleY = checkScale
+                                        },
                                 )
                             }
                         }
@@ -175,6 +209,7 @@ fun ProfileScreen(
                         icon = TeilloIcons.Haptics,
                         gradient = colors.candyHoney,
                         checked = uiState.preferences.hapticsEnabled,
+                        hapticsEnabled = uiState.preferences.hapticsEnabled,
                         onCheckedChange = { enabled ->
                             onUpdatePreferences { it.copy(hapticsEnabled = enabled) }
                         },
@@ -186,6 +221,7 @@ fun ProfileScreen(
                         icon = TeilloIcons.Bell,
                         gradient = colors.candyLavender,
                         checked = uiState.preferences.checkOutReminders,
+                        hapticsEnabled = uiState.preferences.hapticsEnabled,
                         onCheckedChange = { enabled ->
                             onUpdatePreferences { it.copy(checkOutReminders = enabled) }
                         },
@@ -215,6 +251,7 @@ fun ProfileScreen(
                         icon = TeilloIcons.Moon,
                         gradient = colors.candySky,
                         checked = isDarkActive,
+                        hapticsEnabled = uiState.preferences.hapticsEnabled,
                         onCheckedChange = { enabled ->
                             onUpdatePreferences { it.copy(darkAppearanceOverride = enabled) }
                         },
@@ -226,9 +263,6 @@ fun ProfileScreen(
     }
 }
 
-/**
- * Soft Aeolia sky-to-seafoam cloud profile card.
- */
 @Composable
 private fun CloudProfileCard(
     profile: AttendeeProfile,
@@ -368,22 +402,35 @@ private fun CloudStatColumn(
     }
 }
 
-@OptIn(ExperimentalAdaptiveApi::class)
 @Composable
 private fun PreferenceToggleRow(
     title: String,
     icon: ImageVector,
     gradient: CandyGradient,
     checked: Boolean,
+    hapticsEnabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String,
 ) {
     val colors = TeilloTheme.colors
+    val rowInteractionSource = remember { MutableInteractionSource() }
+    val isPressed by rowInteractionSource.collectIsPressedAsState()
+    val iconScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = if (isPressed) TeilloMotion.pressSpring() else TeilloMotion.popSpring(),
+        label = "pref_icon_scale_$testTag",
+    )
+
+    // Whole row shares interactionSource so tapping anywhere stretches the fluid switch thumb!
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .clickable(
+                interactionSource = rowInteractionSource,
+                indication = null,
+            ) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -394,6 +441,10 @@ private fun PreferenceToggleRow(
             size = 36.dp,
             iconSize = 19.dp,
             cornerRadius = 11.dp,
+            modifier = Modifier.graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+            },
         )
         Text(
             text = title,
@@ -401,10 +452,12 @@ private fun PreferenceToggleRow(
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
         )
-        AdaptiveSwitch(
+        TeiloFluidSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTag),
+            hapticsEnabled = hapticsEnabled,
+            interactionSource = rowInteractionSource,
+            testTag = testTag,
         )
     }
 }
@@ -419,11 +472,30 @@ private fun PreferenceCycleRow(
     testTag: String,
 ) {
     val colors = TeilloTheme.colors
+    var tapCount by remember { mutableIntStateOf(0) }
+    var chevronNudged by remember { mutableIntStateOf(0) }
+    val chevronOffset by animateFloatAsState(
+        targetValue = if (chevronNudged != 0) 4f else 0f,
+        animationSpec = TeilloMotion.overshootSpring(),
+        label = "goal_chevron_nudge",
+    )
+
+    LaunchedEffect(tapCount) {
+        if (tapCount > 0) {
+            chevronNudged = 1
+            delay(140L)
+            chevronNudged = 0
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
-            .clickable(onClick = onClick)
+            .tactileClickable(pressedScale = 0.985f, pressedAlpha = 0.86f) {
+                tapCount++
+                onClick()
+            }
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
@@ -443,18 +515,35 @@ private fun PreferenceCycleRow(
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = valueLabel,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFeatureSettings = "tnum",
-            ),
-            color = colors.textSecondary,
-        )
+        // Rolling vertical spring ticker for 4h -> 6h -> 8h
+        AnimatedContent(
+            targetState = valueLabel,
+            transitionSpec = {
+                (fadeIn(TeilloMotion.snappySpring()) +
+                    slideInVertically(TeilloMotion.overshootSpring()) { it / 2 })
+                    .togetherWith(
+                        fadeOut(TeilloMotion.pressSpring()) +
+                            slideOutVertically(TeilloMotion.pressSpring()) { -it / 2 },
+                    )
+            },
+            label = "daily_goal_ticker",
+        ) { label ->
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = colors.candyMint.textInk,
+            )
+        }
         Icon(
             imageVector = TeilloIcons.ChevronRight,
             contentDescription = "Cycle daily goal",
             tint = colors.textTertiary,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier
+                .size(16.dp)
+                .offset(x = chevronOffset.dp),
         )
     }
 }

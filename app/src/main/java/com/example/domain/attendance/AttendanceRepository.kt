@@ -13,6 +13,10 @@ interface AttendeeRepository {
     fun selectRoom(roomId: String, nowMillis: Long = System.currentTimeMillis())
     fun switchActiveRoom(roomId: String, nowMillis: Long = System.currentTimeMillis())
     fun updatePreferences(transform: (AttendeePreferences) -> AttendeePreferences)
+    fun deleteLog(logId: String)
+    fun updateLogNote(logId: String, note: String)
+    fun performUndo()
+    fun dismissUndo()
     fun clearFeedbackMessage()
 }
 
@@ -58,7 +62,7 @@ class PlaceholderAttendeeRepository : AttendeeRepository {
         fullName = "Jordan Ellis",
         role = "Product Designer",
         memberCode = "TLO-4821",
-        email = "jordan.ellis@teillo.app",
+        email = "jordan.ellis@teilo.app",
         department = "Core Experience",
     )
 
@@ -81,6 +85,10 @@ class PlaceholderAttendeeRepository : AttendeeRepository {
                 current.copy(
                     logs = updatedLogs,
                     lastFeedbackMessage = "Checked out of ${active.room.name}",
+                    pendingUndo = UndoBannerAction.UndoCheckOut(
+                        logId = active.id,
+                        roomName = active.room.name,
+                    ),
                 )
             } else {
                 nowCheckedIn = true
@@ -90,11 +98,12 @@ class PlaceholderAttendeeRepository : AttendeeRepository {
                     checkInEpochMillis = nowMillis,
                     checkOutEpochMillis = null,
                     methodLabel = "Instant Tap",
-                    note = "Checked in via Home dial",
+                    note = "Checked in via Teilo",
                 )
                 current.copy(
                     logs = listOf(newEntry) + current.logs,
                     lastFeedbackMessage = "Checked into ${current.selectedRoom.name}",
+                    pendingUndo = null,
                 )
             }
         }
@@ -153,6 +162,73 @@ class PlaceholderAttendeeRepository : AttendeeRepository {
                 selectedRoom = syncedRoom,
             )
         }
+    }
+
+    override fun deleteLog(logId: String) {
+        _state.update { current ->
+            val index = current.logs.indexOfFirst { it.id == logId }
+            if (index < 0) return@update current
+            val target = current.logs[index]
+            // Protect live active check-in session from accidental swipe-delete
+            if (target.isActive) return@update current
+            val remaining = current.logs.toMutableList().apply { removeAt(index) }
+            current.copy(
+                logs = remaining,
+                pendingUndo = UndoBannerAction.RestoreDeletedLog(
+                    entry = target,
+                    originalIndex = index,
+                ),
+            )
+        }
+    }
+
+    override fun updateLogNote(logId: String, note: String) {
+        val trimmed = note.trim().ifBlank { null }
+        _state.update { current ->
+            val updated = current.logs.map { entry ->
+                if (entry.id == logId) entry.copy(note = trimmed) else entry
+            }
+            current.copy(logs = updated)
+        }
+    }
+
+    override fun performUndo() {
+        _state.update { current ->
+            when (val action = current.pendingUndo) {
+                is UndoBannerAction.RestoreDeletedLog -> {
+                    val restored = current.logs.toMutableList().apply {
+                        if (none { it.id == action.entry.id }) {
+                            add(action.originalIndex.coerceIn(0, size), action.entry)
+                        }
+                    }
+                    current.copy(
+                        logs = restored,
+                        pendingUndo = null,
+                        lastFeedbackMessage = "Restored ${action.entry.room.name}",
+                    )
+                }
+                is UndoBannerAction.UndoCheckOut -> {
+                    // Only reopen if no other session has started since
+                    if (current.activeLog != null) {
+                        current.copy(pendingUndo = null)
+                    } else {
+                        val reopened = current.logs.map { entry ->
+                            if (entry.id == action.logId) entry.copy(checkOutEpochMillis = null) else entry
+                        }
+                        current.copy(
+                            logs = reopened,
+                            pendingUndo = null,
+                            lastFeedbackMessage = "Resumed ${action.roomName}",
+                        )
+                    }
+                }
+                null -> current
+            }
+        }
+    }
+
+    override fun dismissUndo() {
+        _state.update { it.copy(pendingUndo = null) }
     }
 
     override fun clearFeedbackMessage() {
