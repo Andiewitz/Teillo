@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Teillo</string>
+    <string name="home_subtitle">Ready when you are</string>
+    <string name="home_subtitle_active">You are checked in</string>
+    <string name="home_action_check_in">Tap to Check In</string>
+    <string name="home_action_check_out">Check Out</string>
+    <string name="home_recent_title">Latest Activity</string>
+    <string name="home_view_all_logs">View Logs</string>
+    <string name="home_room_picker_title">Choose Room</string>
+    <string name="logs_title">Logs</string>
+    <string name="logs_subtitle">Every room you have checked into</string>
+    <string name="logs_empty_title">No room logs match</string>
+    <string name="logs_empty_body">Try clearing your filters to view all recent check-ins.</string>
+    <string name="logs_clear_filters">Clear Filters</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_preferences_heading">Preferences</string>
+    <string name="profile_default_room_heading">Default Room</string>
+    <string name="detail_back">Back</string>
+    <string name="detail_swipe_hint">Swipe back</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Teillo",
+  "description": "Attendance tracking app prototype built with the Swift Stack (Cupertino, Decompose, Liquid Glass Backdrop, Haze, Lucide, Inter, Coil 3).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

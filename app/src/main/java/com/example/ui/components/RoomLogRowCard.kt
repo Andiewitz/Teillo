@@ -1,0 +1,124 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.domain.attendance.RoomLogEntry
+import com.example.domain.attendance.TimeFormatters
+import com.example.ui.icons.TeilloIcons
+import com.example.ui.theme.TeilloTheme
+
+/**
+ * Apple Health / Settings style inset row featuring a colored rounded-square
+ * room icon tile, tiny active status dot, tabular duration, and chevron.
+ */
+@Composable
+fun RoomLogRowCard(
+    entry: RoomLogEntry,
+    nowMillis: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TeilloTheme.colors
+    val checkInLabel = TimeFormatters.formatClockTime(entry.checkInEpochMillis)
+    val checkOutLabel = entry.checkOutEpochMillis?.let(TimeFormatters::formatClockTime) ?: "Now"
+    val durationLabel = if (entry.isActive) {
+        TimeFormatters.formatElapsedTimer(entry.durationSeconds(nowMillis))
+    } else {
+        TimeFormatters.formatDurationSummary(entry.durationSeconds(nowMillis))
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 62.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag("room_log_row_${entry.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SystemIconTile(
+            icon = entry.room.accent.systemIcon(),
+            backgroundColor = if (entry.isActive) colors.statusPresentSoft else entry.room.accent.tileBackgroundColor(),
+            iconTint = if (entry.isActive) colors.statusPresent else entry.room.accent.systemColor(),
+            contentDescription = entry.room.name,
+            size = 32.dp,
+            iconSize = 17.dp,
+            cornerRadius = 8.dp,
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = entry.room.name,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = colors.textPrimary,
+                )
+                if (entry.isActive) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colors.statusPresent),
+                    )
+                }
+            }
+            Text(
+                text = if (entry.isActive) {
+                    "${entry.room.building} · Since $checkInLabel"
+                } else {
+                    "${entry.room.building} · $checkInLabel – $checkOutLabel"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = durationLabel,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = if (entry.isActive) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                color = if (entry.isActive) colors.statusPresent else colors.textSecondary,
+            )
+            Icon(
+                imageVector = TeilloIcons.ChevronRight,
+                contentDescription = "Open log detail",
+                tint = colors.textTertiary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
