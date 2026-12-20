@@ -393,7 +393,7 @@ fun CheckInPulseButton(
                         Text(
                             text = TimeFormatters.formatElapsedTimer(elapsedSeconds),
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 29.sp,
                                 letterSpacing = (-0.6).sp,
                                 fontFeatureSettings = "tnum",
                             ),
@@ -407,9 +407,7 @@ fun CheckInPulseButton(
                     } else {
                         Text(
                             text = stringResource(R.string.home_action_check_in),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
+                            style = MaterialTheme.typography.headlineSmall,
                             color = dialInkColor,
                         )
                         Text(

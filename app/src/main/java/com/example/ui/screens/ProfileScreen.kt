@@ -325,9 +325,8 @@ private fun StatColumn(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(
+            style = MaterialTheme.typography.headlineSmall.copy(
                 fontFeatureSettings = "tnum",
-                fontWeight = FontWeight.SemiBold,
             ),
             color = colors.textPrimary,
         )

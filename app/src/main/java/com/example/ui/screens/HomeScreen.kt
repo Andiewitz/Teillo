@@ -467,8 +467,7 @@ private fun HeroMetricColumn(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.headlineSmall.copy(
                 fontFeatureSettings = "tnum",
             ),
             color = valueColor,
