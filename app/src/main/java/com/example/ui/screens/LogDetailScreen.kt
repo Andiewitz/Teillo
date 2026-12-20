@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.domain.attendance.TimeFormatters
@@ -48,13 +51,17 @@ import com.example.ui.components.AmbientTintBackground
 import com.example.ui.components.InsetGroupedSection
 import com.example.ui.components.InsetHairlineDivider
 import com.example.ui.components.SystemIconTile
-import com.example.ui.components.systemColor
+import com.example.ui.components.candyGradient
 import com.example.ui.components.systemIcon
-import com.example.ui.components.tileBackgroundColor
 import com.example.ui.icons.TeilloIcons
 import com.example.ui.theme.TeilloTheme
 import kotlinx.coroutines.delay
 
+/**
+ * Calm Aeolia Visit Detail: soft sky-or-sea-glass tinted header card with
+ * duration readout, quiet check-in → check-out breeze line, and a soft
+ * sea-glass Check Out capsule when the visit is active.
+ */
 @Composable
 fun LogDetailScreen(
     component: LogDetailComponent,
@@ -82,18 +89,18 @@ fun LogDetailScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .widthIn(max = 600.dp)
+                .widthIn(max = 580.dp)
                 .fillMaxSize()
                 .align(Alignment.TopCenter)
                 .navigationBarsPadding()
                 .testTag("log_detail_list"),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
+                start = 22.dp,
+                end = 22.dp,
                 top = 12.dp,
-                bottom = 32.dp,
+                bottom = 36.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(key = "detail_top_bar") {
                 Row(
@@ -127,64 +134,104 @@ fun LogDetailScreen(
                     TimeFormatters.formatDurationSummary(entry.durationSeconds(nowMillis))
                 }
 
-                item(key = "detail_title") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                item(key = "detail_header_card") {
+                    val gradient = if (entry.isActive) colors.candyMint else entry.room.accent.candyGradient()
+                    val headerShape = RoundedCornerShape(26.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 10.dp,
+                                shape = headerShape,
+                                ambientColor = colors.cardShadow,
+                                spotColor = colors.cardShadow,
+                            )
+                            .clip(headerShape)
+                            .background(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        if (entry.isActive) colors.seaGlassTint else colors.skyWashTint,
+                                        colors.cardSurface,
+                                    ),
+                                ),
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = colors.cardSpecularBorder,
+                                shape = headerShape,
+                            )
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        SystemIconTile(
-                            icon = entry.room.accent.systemIcon(),
-                            backgroundColor = entry.room.accent.tileBackgroundColor(),
-                            iconTint = entry.room.accent.systemColor(),
-                            contentDescription = entry.room.name,
-                            size = 48.dp,
-                            iconSize = 24.dp,
-                            cornerRadius = 12.dp,
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            SystemIconTile(
+                                icon = entry.room.accent.systemIcon(),
+                                gradient = gradient,
+                                contentDescription = entry.room.name,
+                                size = 48.dp,
+                                iconSize = 24.dp,
+                                cornerRadius = 15.dp,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (entry.isActive) colors.statusPresent else colors.textTertiary),
-                                )
                                 Text(
-                                    text = "${if (entry.isActive) "Active" else "Completed"} · ${TimeFormatters.formatFullDate(entry.checkInEpochMillis)}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = if (entry.isActive) "Active now" else TimeFormatters.formatFullDate(entry.checkInEpochMillis),
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = if (entry.isActive) colors.statusPresent else colors.textSecondary,
                                 )
+                                Text(
+                                    text = entry.room.name,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 25.sp,
+                                    ),
+                                    color = colors.textPrimary,
+                                )
+                                Text(
+                                    text = "${entry.room.building} · ${entry.room.floor}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
                             }
+                        }
+
+                        InsetHairlineDivider(startPadding = 0.dp)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = entry.room.name,
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = colors.textPrimary,
-                            )
-                            Text(
-                                text = "${entry.room.building} · ${entry.room.floor}",
+                                text = "Duration",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary,
+                            )
+                            Text(
+                                text = durationText,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = if (entry.isActive) colors.statusPresent else colors.textPrimary,
                             )
                         }
                     }
                 }
 
                 item(key = "detail_timeline") {
+                    val accentDot = if (entry.isActive) colors.statusPresent else colors.accentBlue
                     InsetGroupedSection(
-                        header = "Visit Timeline",
-                        cornerRadius = 18.dp,
+                        header = "Visit Note",
+                        cornerRadius = 22.dp,
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                                .padding(horizontal = 18.dp, vertical = 18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             TimelineStepRow(
@@ -194,22 +241,14 @@ fun LogDetailScreen(
                                 showConnector = true,
                             )
                             TimelineStepRow(
-                                title = if (entry.isActive) "Active now" else "Checked Out",
+                                title = if (entry.isActive) "Still here" else "Checked Out",
                                 time = entry.checkOutEpochMillis?.let(TimeFormatters::formatClockTime) ?: "—",
-                                dotColor = if (entry.isActive) colors.accentBlue else colors.textTertiary,
+                                dotColor = accentDot,
                                 showConnector = false,
                             )
                         }
 
-                        InsetHairlineDivider(startPadding = 16.dp)
-
-                        DetailKeyValueRow(
-                            label = "Duration",
-                            value = durationText,
-                            valueColor = if (entry.isActive) colors.statusPresent else colors.textPrimary,
-                        )
-
-                        InsetHairlineDivider(startPadding = 16.dp)
+                        InsetHairlineDivider(startPadding = 18.dp)
 
                         DetailKeyValueRow(
                             label = "Method",
@@ -217,7 +256,7 @@ fun LogDetailScreen(
                         )
 
                         if (!entry.note.isNullOrBlank()) {
-                            InsetHairlineDivider(startPadding = 16.dp)
+                            InsetHairlineDivider(startPadding = 18.dp)
                             DetailKeyValueRow(
                                 label = "Note",
                                 value = entry.note,
@@ -231,14 +270,17 @@ fun LogDetailScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .height(56.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = CircleShape,
+                                    ambientColor = colors.heroGlowActive.copy(alpha = 0.42f),
+                                    spotColor = colors.heroGlowActive.copy(alpha = 0.42f),
+                                )
+                                .clip(CircleShape)
                                 .background(
                                     brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            colors.dialSageStart,
-                                            colors.dialSageEnd,
-                                        ),
+                                        colors = listOf(colors.heroActiveStart, colors.heroActiveEnd),
                                     ),
                                 )
                                 .clickable {
@@ -247,17 +289,27 @@ fun LogDetailScreen(
                                     }
                                     component.onToggleCheckIn()
                                 }
-                                .padding(vertical = 14.dp)
                                 .testTag("log_detail_checkout_button"),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = "Check Out of ${entry.room.name}",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = colors.onDialActive,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = TeilloIcons.CheckOut,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                                Text(
+                                    text = "Check Out",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = Color.White,
+                                )
+                            }
                         }
                     }
                 }
@@ -276,8 +328,8 @@ private fun DetailKeyValueRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 50.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -321,7 +373,7 @@ private fun TimelineStepRow(
                 Box(
                     modifier = Modifier
                         .padding(top = 4.dp)
-                        .width(1.dp)
+                        .width(1.5.dp)
                         .height(26.dp)
                         .background(colors.separator),
                 )

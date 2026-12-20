@@ -16,9 +16,9 @@ import com.example.ui.theme.TeilloMotion
 import com.example.ui.theme.TeilloTheme
 
 /**
- * Bright, sunlit ambient pastel wash over the warm buttercream canvas.
- * Cross-fades smoothly between airy sky blue (ready) and botanical sage mint (active),
- * anchored by a soft golden-butter glow along the opposite corner.
+ * Serene Aeolia horizon wash: transitions gently from sunlit sky-mist (#EAF6FB)
+ * when idle to soft seafoam breeze (#E6F6F6) when checked in, with subtle
+ * sunbeam warmth and coastal mist. In dark mode becomes moonlit Twilight Cove.
  */
 @Composable
 fun AmbientTintBackground(
@@ -28,41 +28,63 @@ fun AmbientTintBackground(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = TeilloTheme.colors
-    val primaryWash by animateColorAsState(
-        targetValue = if (isCheckedIn) colors.ambientGlowActive else colors.ambientGlowReady,
+    val topBase by animateColorAsState(
+        targetValue = if (isCheckedIn) colors.canvasBackgroundActive else colors.canvasBackground,
         animationSpec = TeilloMotion.gentleSpring(),
-        label = "ambient_primary_wash",
+        label = "aeolia_top_base",
     )
-    val primaryAlpha = if (isDark) 0.16f else 0.30f
-    val butterAlpha = if (isDark) 0.08f else 0.32f
+    val breezeTint by animateColorAsState(
+        targetValue = if (isCheckedIn) colors.ambientMint else colors.ambientSky,
+        animationSpec = TeilloMotion.gentleSpring(),
+        label = "aeolia_breeze_tint",
+    )
+    val sunAlpha = if (isDark) 0.08f else 0.22f
+    val mistAlpha = if (isDark) 0.14f else 0.26f
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.canvasBackground)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        topBase,
+                        topBase,
+                        colors.canvasHorizonBottom,
+                    ),
+                ),
+            )
             .drawBehind {
-                // Soft sky / sage atmospheric glow top-left/center
+                // Soft coastal breeze halo at upper horizon
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            primaryWash.copy(alpha = primaryAlpha),
-                            primaryWash.copy(alpha = primaryAlpha * 0.35f),
+                            breezeTint.copy(alpha = mistAlpha),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.25f, size.height * 0.06f),
-                        radius = size.width * 1.1f,
+                        center = Offset(size.width * 0.50f, size.height * 0.26f),
+                        radius = size.width * 0.95f,
                     ),
                 )
-                // Warm sunlit buttercream warmth top-right
+                // Whisper of sunlit sand warmth at upper-right
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            colors.ambientButterGlow.copy(alpha = butterAlpha),
-                            colors.ambientButterGlow.copy(alpha = butterAlpha * 0.3f),
+                            colors.ambientCoral.copy(alpha = sunAlpha),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.88f, size.height * 0.22f),
-                        radius = size.width * 0.95f,
+                        center = Offset(size.width * 0.92f, size.height * 0.08f),
+                        radius = size.width * 0.72f,
+                    ),
+                )
+                // Gentle periwinkle cloud drift at lower-left
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            colors.ambientLavender.copy(alpha = mistAlpha * 0.65f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.08f, size.height * 0.88f),
+                        radius = size.width * 0.82f,
                     ),
                 )
             },

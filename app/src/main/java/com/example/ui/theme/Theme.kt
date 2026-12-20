@@ -43,7 +43,7 @@ fun TeilloTheme(
     val materialScheme = if (darkTheme) {
         darkColorScheme(
             primary = palette.accentBlue,
-            onPrimary = palette.onDialReady,
+            onPrimary = androidx.compose.ui.graphics.Color.White,
             background = palette.canvasBackground,
             onBackground = palette.textPrimary,
             surface = palette.cardSurface,

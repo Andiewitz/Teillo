@@ -54,10 +54,10 @@ fun <T> CupertinoSegmentedBar(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(38.dp)
             .clip(trackShape)
             .background(colors.segmentedTrack)
-            .padding(2.dp),
+            .padding(3.dp),
     ) {
         val segmentWidth = if (items.isEmpty()) 0.dp else maxWidth / items.size
         val indicatorOffset by animateDpAsState(

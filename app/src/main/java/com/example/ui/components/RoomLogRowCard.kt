@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.attendance.RoomLogEntry
 import com.example.domain.attendance.TimeFormatters
@@ -58,12 +59,11 @@ fun RoomLogRowCard(
     ) {
         SystemIconTile(
             icon = entry.room.accent.systemIcon(),
-            backgroundColor = if (entry.isActive) colors.statusPresentSoft else entry.room.accent.tileBackgroundColor(),
-            iconTint = if (entry.isActive) colors.statusPresent else entry.room.accent.systemColor(),
+            gradient = if (entry.isActive) colors.candyMint else entry.room.accent.candyGradient(),
             contentDescription = entry.room.name,
-            size = 32.dp,
-            iconSize = 17.dp,
-            cornerRadius = 8.dp,
+            size = 36.dp,
+            iconSize = 19.dp,
+            cornerRadius = 11.dp,
         )
 
         Column(
@@ -80,6 +80,8 @@ fun RoomLogRowCard(
                         fontWeight = FontWeight.Medium,
                     ),
                     color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (entry.isActive) {
                     Box(
@@ -98,6 +100,8 @@ fun RoomLogRowCard(
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 

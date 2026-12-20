@@ -66,7 +66,7 @@ fun GlassBottomTabBar(
             modifier = Modifier
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(66.dp)
                 .shadow(
                     elevation = 10.dp,
                     shape = barShape,
@@ -124,17 +124,19 @@ fun GlassBottomTabBar(
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
                             ) {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = tab.label,
                                     tint = contentColor,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(22.dp),
                                 )
                                 Text(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = contentColor,
+                                    maxLines = 1,
                                 )
                             }
                         }

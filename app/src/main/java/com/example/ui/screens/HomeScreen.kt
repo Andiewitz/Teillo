@@ -1,25 +1,39 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,11 +41,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,35 +55,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.example.R
 import com.example.domain.attendance.AttendeeProfile
 import com.example.domain.attendance.AttendeeUiState
+import com.example.domain.attendance.DailyActivityBar
 import com.example.domain.attendance.RoomInfo
 import com.example.domain.attendance.RoomLogEntry
 import com.example.domain.attendance.TimeFormatters
 import com.example.ui.components.AmbientTintBackground
-import com.example.ui.components.CheckInPulseButton
-import com.example.ui.components.InsetGroupedSection
-import com.example.ui.components.InsetHairlineDivider
-import com.example.ui.components.RoomLogRowCard
+import com.example.ui.components.GlossyAvatarBadge
 import com.example.ui.components.RoomPickerSheet
-import com.example.ui.components.RoomSelectorPill
-import com.example.ui.components.WeeklyActivityCard
 import com.example.ui.icons.TeilloIcons
 import com.example.ui.theme.TeilloMotion
 import com.example.ui.theme.TeilloTheme
 import kotlinx.coroutines.delay
 
+/**
+ * Aeolia Home — open-sky mascot sanctuary.
+ * Intentionally unhurried and uncluttered: greeting, subtle room chip,
+ * floating cloud-puff mascot (idle <-> riding a sea-glass breeze), live
+ * Fraunces readout, one squishy Check In / Out capsule, and one quiet
+ * Today + Streak summary card anchored cleanly above the glass tab bar.
+ */
 @Composable
 fun HomeScreen(
     uiState: AttendeeUiState,
@@ -94,12 +120,21 @@ fun HomeScreen(
     val weeklyBars = remember(uiState.logs, nowMillis / 60_000L) {
         uiState.weeklyActivityBars(nowMillis)
     }
-    val recentLogs = remember(uiState.logs) { uiState.logs.take(3) }
 
     LaunchedEffect(uiState.lastFeedbackMessage) {
         if (uiState.lastFeedbackMessage != null) {
             delay(2400L)
             onClearFeedback()
+        }
+    }
+
+    val handleRoomPick: (RoomInfo) -> Unit = { chosen ->
+        if (chosen.id != displayRoom.id) {
+            if (uiState.isCheckedIn) {
+                onSwitchActiveRoom(chosen.id)
+            } else {
+                onSelectRoom(chosen.id)
+            }
         }
     }
 
@@ -110,110 +145,130 @@ fun HomeScreen(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isWide = maxWidth >= 680.dp
-            val buttonSize = when {
-                maxWidth >= 680.dp -> 182.dp
-                maxWidth < 360.dp -> 156.dp
-                else -> 172.dp
+            val mascotSize = when {
+                isWide -> 280.dp
+                maxWidth < 360.dp -> 210.dp
+                else -> 252.dp
             }
 
             if (isWide) {
                 Row(
                     modifier = Modifier
-                        .widthIn(max = 1060.dp)
+                        .widthIn(max = 980.dp)
                         .fillMaxSize()
                         .align(Alignment.Center)
                         .statusBarsPadding()
                         .padding(horizontal = 32.dp)
-                        .padding(top = 20.dp, bottom = 110.dp),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        .padding(top = 14.dp, bottom = 104.dp),
+                    horizontalArrangement = Arrangement.spacedBy(36.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PrecisionDialHeroCard(
-                        displayRoom = displayRoom,
-                        isCheckedIn = uiState.isCheckedIn,
-                        activeLog = activeLog,
-                        elapsedSeconds = elapsedSeconds,
-                        todayMinutes = todayMinutes,
-                        goalProgress = goalProgress,
-                        streakDays = uiState.streakDays,
-                        hapticsEnabled = uiState.preferences.hapticsEnabled,
-                        feedbackMessage = uiState.lastFeedbackMessage,
-                        buttonSize = buttonSize,
-                        onOpenRoomPicker = { showRoomSheet = true },
-                        onToggleCheckIn = onToggleCheckIn,
+                    Column(
                         modifier = Modifier.weight(1f),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BreezeMascotStage(
+                            isCheckedIn = uiState.isCheckedIn,
+                            isDark = isDarkActive,
+                            size = mascotSize,
+                            onTap = onToggleCheckIn,
+                        )
+                    }
 
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(22.dp),
                     ) {
-                        HomeHeader(
+                        AeoliaTopBar(
                             profile = uiState.profile,
-                            nowMillis = nowMillis,
-                            onAvatarClick = onNavigateToProfile,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        WeeklyActivityCard(
-                            bars = weeklyBars,
-                            dailyGoalMinutes = uiState.preferences.dailyGoalMinutes,
+                            room = displayRoom,
                             isCheckedIn = uiState.isCheckedIn,
+                            onOpenRoomPicker = { showRoomSheet = true },
+                            onAvatarClick = onNavigateToProfile,
                         )
-                        RecentRoomsSection(
-                            recentLogs = recentLogs,
-                            nowMillis = nowMillis,
-                            onOpenLogDetail = onOpenLogDetail,
-                            onNavigateToLogs = onNavigateToLogs,
+                        OpenSkyReadout(
+                            displayRoom = displayRoom,
+                            isCheckedIn = uiState.isCheckedIn,
+                            activeLog = activeLog,
+                            elapsedSeconds = elapsedSeconds,
+                            feedbackMessage = uiState.lastFeedbackMessage,
+                            centered = false,
+                        )
+                        BreezeActionPill(
+                            isCheckedIn = uiState.isCheckedIn,
+                            hapticsEnabled = uiState.preferences.hapticsEnabled,
+                            onToggle = onToggleCheckIn,
+                        )
+                        QuietSummaryCloudCard(
+                            todayMinutes = todayMinutes,
+                            goalProgress = goalProgress,
+                            dailyGoalMinutes = uiState.preferences.dailyGoalMinutes,
+                            streakDays = uiState.streakDays,
+                            weeklyBars = weeklyBars,
+                            onClick = onNavigateToLogs,
                         )
                     }
                 }
             } else {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 520.dp)
+                        .widthIn(max = 500.dp)
                         .fillMaxSize()
                         .align(Alignment.TopCenter)
                         .verticalScroll(rememberScrollState())
                         .statusBarsPadding()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 14.dp, bottom = 116.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 12.dp, bottom = 112.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    HomeHeader(
+                    AeoliaTopBar(
                         profile = uiState.profile,
-                        nowMillis = nowMillis,
+                        room = displayRoom,
+                        isCheckedIn = uiState.isCheckedIn,
+                        onOpenRoomPicker = { showRoomSheet = true },
                         onAvatarClick = onNavigateToProfile,
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    PrecisionDialHeroCard(
+                    Spacer(modifier = Modifier.weight(1f, fill = true).heightIn(min = 12.dp))
+
+                    // Open-sky floating cloud-puff mascot (zero enclosing card box!)
+                    BreezeMascotStage(
+                        isCheckedIn = uiState.isCheckedIn,
+                        isDark = isDarkActive,
+                        size = mascotSize,
+                        onTap = onToggleCheckIn,
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    OpenSkyReadout(
                         displayRoom = displayRoom,
                         isCheckedIn = uiState.isCheckedIn,
                         activeLog = activeLog,
                         elapsedSeconds = elapsedSeconds,
+                        feedbackMessage = uiState.lastFeedbackMessage,
+                        centered = true,
+                    )
+
+                    Spacer(modifier = Modifier.height(26.dp))
+
+                    BreezeActionPill(
+                        isCheckedIn = uiState.isCheckedIn,
+                        hapticsEnabled = uiState.preferences.hapticsEnabled,
+                        onToggle = onToggleCheckIn,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Spacer(modifier = Modifier.weight(1f, fill = true).heightIn(min = 24.dp))
+
+                    QuietSummaryCloudCard(
                         todayMinutes = todayMinutes,
                         goalProgress = goalProgress,
-                        streakDays = uiState.streakDays,
-                        hapticsEnabled = uiState.preferences.hapticsEnabled,
-                        feedbackMessage = uiState.lastFeedbackMessage,
-                        buttonSize = buttonSize,
-                        onOpenRoomPicker = { showRoomSheet = true },
-                        onToggleCheckIn = onToggleCheckIn,
-                    )
-
-                    WeeklyActivityCard(
-                        bars = weeklyBars,
                         dailyGoalMinutes = uiState.preferences.dailyGoalMinutes,
-                        isCheckedIn = uiState.isCheckedIn,
-                    )
-
-                    RecentRoomsSection(
-                        recentLogs = recentLogs,
-                        nowMillis = nowMillis,
-                        onOpenLogDetail = onOpenLogDetail,
-                        onNavigateToLogs = onNavigateToLogs,
+                        streakDays = uiState.streakDays,
+                        weeklyBars = weeklyBars,
+                        onClick = onNavigateToLogs,
                     )
                 }
             }
@@ -225,22 +280,18 @@ fun HomeScreen(
             rooms = uiState.rooms,
             selectedRoomId = displayRoom.id,
             isCheckedIn = uiState.isCheckedIn,
-            onSelectRoom = { chosen ->
-                if (uiState.isCheckedIn) {
-                    onSwitchActiveRoom(chosen.id)
-                } else {
-                    onSelectRoom(chosen.id)
-                }
-            },
+            onSelectRoom = handleRoomPick,
             onDismiss = { showRoomSheet = false },
         )
     }
 }
 
 @Composable
-private fun HomeHeader(
+private fun AeoliaTopBar(
     profile: AttendeeProfile,
-    nowMillis: Long,
+    room: RoomInfo,
+    isCheckedIn: Boolean,
+    onOpenRoomPicker: () -> Unit,
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,18 +308,47 @@ private fun HomeHeader(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = TimeFormatters.formatFullDate(nowMillis).uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 12.sp,
-                    letterSpacing = 0.55.sp,
-                ),
-                color = colors.textSecondary,
-            )
-            Text(
                 text = "Hi, $firstName",
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
                 color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+
+            // Whisper-soft room selector link with chevron
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 32.dp)
+                    .clickable(onClick = onOpenRoomPicker)
+                    .testTag("home_room_selector_pill"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (isCheckedIn) colors.statusPresent else colors.accentBlue),
+                )
+                Text(
+                    text = "${room.name} · ${room.building}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = TeilloIcons.ChevronDown,
+                    contentDescription = "Change room",
+                    tint = colors.textTertiary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
 
         Box(
@@ -279,323 +359,518 @@ private fun HomeHeader(
                 .testTag("home_profile_avatar"),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.accentBlueSoft)
-                    .border(
-                        width = 0.75.dp,
-                        color = colors.cardSpecularBorder,
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (!profile.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = profile.avatarUrl,
-                        contentDescription = profile.fullName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                } else {
-                    Text(
-                        text = profile.initials,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = colors.accentBlue,
-                    )
-                }
+            GlossyAvatarBadge(
+                initials = profile.initials,
+                fullName = profile.fullName,
+                avatarUrl = profile.avatarUrl,
+                size = 38.dp,
+            )
+        }
+    }
+}
+
+/**
+ * Floating cloud-puff mascot rendered directly in open sky with a gentle
+ * bobbing breeze drift and feathered radial alpha mask so edges dissolve
+ * effortlessly into both Morning Breeze and Twilight Cove skies.
+ */
+@Composable
+private fun BreezeMascotStage(
+    isCheckedIn: Boolean,
+    isDark: Boolean,
+    size: Dp,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TeilloTheme.colors
+    val infiniteTransition = rememberInfiniteTransition(label = "breeze_bob")
+    val bobOffsetY by infiniteTransition.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = EaseInOutSine),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "mascot_bob_y",
+    )
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = TeilloMotion.interactiveSpring(),
+        label = "mascot_tap_scale",
+    )
+
+    val haloColor by animateColorAsState(
+        targetValue = if (isCheckedIn) colors.ambientMint else colors.ambientSky,
+        animationSpec = TeilloMotion.gentleSpring(),
+        label = "mascot_halo_color",
+    )
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+                translationY = bobOffsetY.dp.toPx()
             }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onTap,
+            )
+            .testTag("home_mascot_stage"),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Soft ethereal breeze aura behind the cloud buddy (also acts as moonlit halo in dark mode)
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.92f)
+                .clip(CircleShape)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            haloColor.copy(alpha = if (isDark) 0.30f else 0.42f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+
+        AnimatedContent(
+            targetState = isCheckedIn,
+            transitionSpec = {
+                (fadeIn(TeilloMotion.gentleSpring()) + scaleIn(TeilloMotion.interactiveSpring(), initialScale = 0.88f))
+                    .togetherWith(
+                        fadeOut(TeilloMotion.snappySpring()) + scaleOut(TeilloMotion.snappySpring(), targetScale = 0.92f),
+                    )
+            },
+            label = "mascot_mood_swap",
+        ) { checkedIn ->
+            val resId = if (checkedIn) {
+                R.drawable.img_mascot_active_1797746320618
+            } else {
+                R.drawable.img_mascot_idle_1797746321724
+            }
+
+            // Feather edges smoothly into the open sky canvas (zero hard JPEG box!)
+            Image(
+                painter = painterResource(id = resId),
+                contentDescription = if (checkedIn) "Teilo cloud buddy riding a sea-glass breeze" else "Teilo cloud buddy resting calmly",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        val radius = this.size.minDimension * 0.49f
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                0.0f to Color.Black,
+                                0.62f to Color.Black,
+                                0.86f to Color.Black.copy(alpha = 0.45f),
+                                1.0f to Color.Transparent,
+                                center = Offset(this.size.width / 2f, this.size.height / 2f),
+                                radius = radius,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            )
         }
     }
 }
 
 @Composable
-private fun PrecisionDialHeroCard(
+private fun OpenSkyReadout(
     displayRoom: RoomInfo,
     isCheckedIn: Boolean,
     activeLog: RoomLogEntry?,
     elapsedSeconds: Long,
-    todayMinutes: Long,
-    goalProgress: Float,
-    streakDays: Int,
-    hapticsEnabled: Boolean,
     feedbackMessage: String?,
-    buttonSize: Dp,
-    onOpenRoomPicker: () -> Unit,
-    onToggleCheckIn: () -> Unit,
+    centered: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = TeilloTheme.colors
-    val statusColor = if (isCheckedIn) colors.statusPresent else colors.accentBlue
-    val goalPercent = (goalProgress * 100f).toInt().coerceIn(0, 100)
+    val alignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    val textAlign = if (centered) TextAlign.Center else TextAlign.Start
 
-    InsetGroupedSection(
-        modifier = modifier.testTag("home_dial_hero_card"),
-        cornerRadius = 22.dp,
+    Column(
+        modifier = modifier,
+        horizontalAlignment = alignment,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // Top row: Plain room switcher + quiet status dot
-        Row(
+        AnimatedContent(
+            targetState = isCheckedIn,
+            transitionSpec = {
+                (fadeIn(TeilloMotion.snappySpring()) + slideInVertically(TeilloMotion.snappySpring()) { it / 4 })
+                    .togetherWith(
+                        fadeOut(TeilloMotion.snappySpring()) + slideOutVertically(TeilloMotion.snappySpring()) { -it / 4 },
+                    )
+            },
+            label = "open_sky_headline",
+        ) { checkedIn ->
+            if (checkedIn) {
+                Text(
+                    text = TimeFormatters.formatElapsedTimer(elapsedSeconds),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 42.sp,
+                        letterSpacing = (-1.0).sp,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = colors.textPrimary,
+                    textAlign = textAlign,
+                    maxLines = 1,
+                )
+            } else {
+                Text(
+                    text = "Ready to breeze in",
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 28.sp,
+                        letterSpacing = (-0.4).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = colors.textPrimary,
+                    textAlign = textAlign,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Cross-fades seamlessly between live calm caption and brief confirmation feedback
+        AnimatedContent(
+            targetState = Triple(feedbackMessage, isCheckedIn, activeLog?.checkInEpochMillis),
+            transitionSpec = {
+                fadeIn(TeilloMotion.snappySpring()) togetherWith fadeOut(TeilloMotion.snappySpring())
+            },
+            label = "open_sky_subtitle",
+        ) { (feedback, checkedIn, startMillis) ->
+            if (feedback != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.testTag("home_feedback_banner"),
+                ) {
+                    Icon(
+                        imageVector = TeilloIcons.Check,
+                        contentDescription = null,
+                        tint = if (checkedIn) colors.statusPresent else colors.accentBlue,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = feedback,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = if (checkedIn) colors.statusPresent else colors.accentBlue,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Text(
+                    text = if (checkedIn && startMillis != null) {
+                        "Drifting in ${displayRoom.name} since ${TimeFormatters.formatClockTime(startMillis)}"
+                    } else {
+                        "${displayRoom.name} · ${displayRoom.floor}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                    textAlign = textAlign,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Single soft, squishy cloud pill button — Cerulean Breeze (Check In) morphs
+ * seamlessly into calm Sea Glass turquoise (Check Out).
+ */
+@Composable
+private fun BreezeActionPill(
+    isCheckedIn: Boolean,
+    hapticsEnabled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TeilloTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = TeilloMotion.interactiveSpring(),
+        label = "breeze_pill_scale",
+    )
+    val startColor by animateColorAsState(
+        targetValue = if (isCheckedIn) colors.heroActiveStart else colors.heroReadyStart,
+        animationSpec = TeilloMotion.gentleSpring(),
+        label = "breeze_pill_start",
+    )
+    val endColor by animateColorAsState(
+        targetValue = if (isCheckedIn) colors.heroActiveEnd else colors.heroReadyEnd,
+        animationSpec = TeilloMotion.gentleSpring(),
+        label = "breeze_pill_end",
+    )
+    val glowColor by animateColorAsState(
+        targetValue = if (isCheckedIn) colors.heroGlowActive else colors.heroGlowReady,
+        animationSpec = TeilloMotion.gentleSpring(),
+        label = "breeze_pill_glow",
+    )
+
+    Box(
+        modifier = modifier
+            .height(60.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .shadow(
+                elevation = 14.dp,
+                shape = CircleShape,
+                ambientColor = glowColor.copy(alpha = 0.48f),
+                spotColor = glowColor.copy(alpha = 0.48f),
+            )
+            .clip(CircleShape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(startColor, endColor),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.58f),
+                        Color.White.copy(alpha = 0.12f),
+                    ),
+                ),
+                shape = CircleShape,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                if (hapticsEnabled) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+                onToggle()
+            }
+            .testTag("home_checkin_button"),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Subtle glossy top sheen matching Teillo's soft tactile buttons
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(top = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoomSelectorPill(
-                room = displayRoom,
-                isCheckedIn = isCheckedIn,
-                onClick = onOpenRoomPicker,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+                .fillMaxHeight(0.48f)
+                .align(Alignment.TopCenter)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
 
+        AnimatedContent(
+            targetState = isCheckedIn,
+            transitionSpec = {
+                fadeIn(TeilloMotion.snappySpring()) togetherWith fadeOut(TeilloMotion.snappySpring())
+            },
+            label = "breeze_pill_content",
+        ) { checkedIn ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Icon(
+                    imageVector = if (checkedIn) TeilloIcons.CheckOut else TeilloIcons.CheckIn,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = if (checkedIn) "Check Out" else "Check In",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp,
+                    ),
+                    color = Color.White,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Single airy cloud-white card pairing Today progress and Streak count.
+ * Tapping jumps smoothly to Logs for the weekly coastal wave chart & history.
+ */
+@Composable
+private fun QuietSummaryCloudCard(
+    todayMinutes: Long,
+    goalProgress: Float,
+    dailyGoalMinutes: Int,
+    streakDays: Int,
+    weeklyBars: List<DailyActivityBar>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = TeilloTheme.colors
+    val cardShape = RoundedCornerShape(24.dp)
+    val animatedFill by animateFloatAsState(
+        targetValue = goalProgress.coerceIn(0f, 1f),
+        animationSpec = TeilloMotion.progressTween(durationMillis = 600),
+        label = "quiet_today_fill",
+    )
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 10.dp,
+                shape = cardShape,
+                ambientColor = colors.cardShadow,
+                spotColor = colors.cardShadow,
+            )
+            .clip(cardShape)
+            .background(colors.cardFrosted)
+            .border(
+                width = 1.dp,
+                color = colors.cardSpecularBorder,
+                shape = cardShape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .testTag("home_quiet_summary_card"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Left: Today
+        Column(
+            modifier = Modifier.weight(1.2f),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = "TODAY",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    letterSpacing = 0.7.sp,
+                ),
+                color = colors.candySky.textInk,
+            )
+            Text(
+                text = TimeFormatters.formatMinutesSummary(todayMinutes),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 21.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = colors.textPrimary,
+                maxLines = 1,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(colors.breezePillTrack),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .fillMaxWidth(animatedFill.coerceAtLeast(0.05f))
+                        .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(if (isCheckedIn) colors.statusPresent else colors.textTertiary),
-                )
-                Text(
-                    text = if (isCheckedIn) "Active" else "Ready",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = if (isCheckedIn) colors.statusPresent else colors.textSecondary,
+                        .background(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(colors.candySky.top, colors.candyMint.top),
+                            ),
+                        ),
                 )
             }
+            Text(
+                text = "of ${TimeFormatters.formatMinutesSummary(dailyGoalMinutes.toLong())} goal",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
+                maxLines = 1,
+            )
         }
 
-        // Precision 60-tick chronograph dial
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .width(1.dp)
+                .height(54.dp)
+                .background(colors.separator),
+        )
+
+        // Right: Streak with warm sunlit sand dots
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.weight(0.95f),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            CheckInPulseButton(
-                isCheckedIn = isCheckedIn,
-                elapsedSeconds = elapsedSeconds,
-                dailyGoalProgress = goalProgress,
-                hapticsEnabled = hapticsEnabled,
-                onToggle = onToggleCheckIn,
-                buttonSize = buttonSize,
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            StatusCaption(
-                isCheckedIn = isCheckedIn,
-                activeLog = activeLog,
-                selectedRoomName = displayRoom.name,
-            )
-
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 24.dp)
-                    .padding(top = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                PlainFeedbackLine(
-                    message = feedbackMessage,
-                    isCheckedIn = isCheckedIn,
-                )
-            }
-        }
-
-        InsetHairlineDivider(startPadding = 0.dp)
-
-        // 3-column hairline-separated live readout: Today | Goal | Streak
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HeroMetricColumn(
-                label = "Today",
-                value = TimeFormatters.formatMinutesSummary(todayMinutes),
-                valueColor = colors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .width(0.5.dp)
-                    .height(32.dp)
-                    .background(colors.separator),
-            )
-            HeroMetricColumn(
-                label = "Goal",
-                value = "$goalPercent%",
-                valueColor = statusColor,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .width(0.5.dp)
-                    .height(32.dp)
-                    .background(colors.separator),
-            )
-            HeroMetricColumn(
-                label = "Streak",
-                value = "${streakDays}d",
-                valueColor = colors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun HeroMetricColumn(
-    label: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val colors = TeilloTheme.colors
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontFeatureSettings = "tnum",
-            ),
-            color = valueColor,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun StatusCaption(
-    isCheckedIn: Boolean,
-    activeLog: RoomLogEntry?,
-    selectedRoomName: String,
-) {
-    val colors = TeilloTheme.colors
-    AnimatedContent(
-        targetState = isCheckedIn to activeLog?.checkInEpochMillis,
-        transitionSpec = {
-            fadeIn(TeilloMotion.snappySpring()) togetherWith fadeOut(TeilloMotion.snappySpring())
-        },
-        label = "home_status_caption",
-    ) { (checkedIn, startMillis) ->
-        Text(
-            text = if (checkedIn && startMillis != null) {
-                "Checked in since ${TimeFormatters.formatClockTime(startMillis)}"
-            } else {
-                "Ready to log into $selectedRoomName"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.textSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
-}
-
-@Composable
-private fun PlainFeedbackLine(
-    message: String?,
-    isCheckedIn: Boolean,
-) {
-    val colors = TeilloTheme.colors
-    AnimatedVisibility(
-        visible = message != null,
-        enter = fadeIn(TeilloMotion.snappySpring()) + slideInVertically(TeilloMotion.interactiveSpring()) { it / 2 },
-        exit = fadeOut(TeilloMotion.snappySpring()) + slideOutVertically(TeilloMotion.snappySpring()) { -it / 3 },
-    ) {
-        if (message != null) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.testTag("home_feedback_banner"),
             ) {
+                Text(
+                    text = "STREAK",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        letterSpacing = 0.7.sp,
+                    ),
+                    color = colors.candyCoral.textInk,
+                )
                 Icon(
-                    imageVector = TeilloIcons.Check,
-                    contentDescription = null,
-                    tint = if (isCheckedIn) colors.statusPresent else colors.accentBlue,
+                    imageVector = TeilloIcons.ChevronRight,
+                    contentDescription = "Open logs",
+                    tint = colors.textTertiary,
                     modifier = Modifier.size(14.dp),
                 )
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isCheckedIn) colors.statusPresent else colors.accentBlue,
-                )
             }
-        }
-    }
-}
-
-@Composable
-private fun RecentRoomsSection(
-    recentLogs: List<RoomLogEntry>,
-    nowMillis: Long,
-    onOpenLogDetail: (String) -> Unit,
-    onNavigateToLogs: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = TeilloTheme.colors
-    InsetGroupedSection(
-        modifier = modifier,
-        header = "Recent Rooms",
-        cornerRadius = 18.dp,
-        headerTrailing = {
             Text(
-                text = "See All",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.accentBlue,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clickable(onClick = onNavigateToLogs)
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                    .testTag("home_view_all_logs_button"),
+                text = "${streakDays}d",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 21.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = colors.textPrimary,
+                maxLines = 1,
             )
-        },
-    ) {
-        if (recentLogs.isNotEmpty()) {
-            recentLogs.forEachIndexed { index, entry ->
-                RoomLogRowCard(
-                    entry = entry,
-                    nowMillis = nowMillis,
-                    onClick = { onOpenLogDetail(entry.id) },
-                )
-                if (index < recentLogs.lastIndex) {
-                    InsetHairlineDivider(startPadding = 60.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                weeklyBars.forEach { day ->
+                    val attended = day.totalMinutes > 0L
+                    Box(
+                        modifier = Modifier
+                            .size(width = 10.dp, height = 8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (attended) colors.candyHoney.top else colors.breezePillTrack,
+                            ),
+                    )
                 }
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = "No check-ins yet",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.textPrimary,
-                )
-                Text(
-                    text = "Tap the dial above to record your first room visit.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                )
-            }
+            Text(
+                text = "Tap for tide log",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
+                maxLines = 1,
+            )
         }
     }
 }

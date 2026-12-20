@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,26 +26,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.attendance.AttendeePreferences
+import com.example.domain.attendance.AttendeeProfile
 import com.example.domain.attendance.AttendeeUiState
 import com.example.domain.attendance.TimeFormatters
 import com.example.ui.components.AmbientTintBackground
+import com.example.ui.components.GlossyAvatarBadge
 import com.example.ui.components.InsetGroupedSection
 import com.example.ui.components.InsetHairlineDivider
 import com.example.ui.components.SystemIconTile
-import com.example.ui.components.systemColor
+import com.example.ui.components.candyGradient
 import com.example.ui.components.systemIcon
-import com.example.ui.components.tileBackgroundColor
 import com.example.ui.icons.TeilloIcons
+import com.example.ui.theme.CandyGradient
 import com.example.ui.theme.TeilloTheme
 import io.github.robinpcrd.cupertino.adaptive.AdaptiveSwitch
 import io.github.robinpcrd.cupertino.adaptive.ExperimentalAdaptiveApi
@@ -75,122 +79,38 @@ fun ProfileScreen(
                 .align(Alignment.TopCenter)
                 .testTag("profile_list"),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 14.dp,
-                bottom = 116.dp,
+                start = 22.dp,
+                end = 22.dp,
+                top = 12.dp,
+                bottom = 112.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(key = "profile_header") {
                 Text(
                     text = stringResource(R.string.profile_title),
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 31.sp,
+                        letterSpacing = (-0.5).sp,
+                    ),
                     color = colors.textPrimary,
                     modifier = Modifier.statusBarsPadding(),
                 )
             }
 
-            item(key = "profile_identity") {
-                InsetGroupedSection(cornerRadius = 18.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                            .testTag("profile_identity_card"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(58.dp)
-                                .clip(CircleShape)
-                                .background(colors.accentBlueSoft),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (!uiState.profile.avatarUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = uiState.profile.avatarUrl,
-                                    contentDescription = uiState.profile.fullName,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.matchParentSize(),
-                                )
-                            } else {
-                                Text(
-                                    text = uiState.profile.initials,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = colors.accentBlue,
-                                )
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = uiState.profile.fullName,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = colors.textPrimary,
-                            )
-                            Text(
-                                text = "${uiState.profile.role} · ${uiState.profile.department}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                            )
-                            Text(
-                                text = "${uiState.profile.email} · ${uiState.profile.memberCode}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textTertiary,
-                            )
-                        }
-                    }
-
-                    InsetHairlineDivider(startPadding = 0.dp)
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StatColumn(
-                            label = "Visits",
-                            value = uiState.totalVisits.toString(),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(0.5.dp)
-                                .height(32.dp)
-                                .background(colors.separator),
-                        )
-                        StatColumn(
-                            label = "Logged",
-                            value = hoursDisplay,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(0.5.dp)
-                                .height(32.dp)
-                                .background(colors.separator),
-                        )
-                        StatColumn(
-                            label = "Streak",
-                            value = "${uiState.streakDays}d",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+            item(key = "profile_cloud_card") {
+                CloudProfileCard(
+                    profile = uiState.profile,
+                    totalVisits = uiState.totalVisits,
+                    hoursDisplay = hoursDisplay,
+                    streakDays = uiState.streakDays,
+                )
             }
 
             item(key = "default_room_section") {
                 InsetGroupedSection(
                     header = stringResource(R.string.profile_default_room_heading),
-                    cornerRadius = 18.dp,
+                    cornerRadius = 22.dp,
                 ) {
                     uiState.rooms.forEachIndexed { index, room ->
                         val isDefault = uiState.preferences.defaultRoomId == room.id
@@ -208,12 +128,11 @@ fun ProfileScreen(
                         ) {
                             SystemIconTile(
                                 icon = room.accent.systemIcon(),
-                                backgroundColor = room.accent.tileBackgroundColor(),
-                                iconTint = room.accent.systemColor(),
+                                gradient = room.accent.candyGradient(),
                                 contentDescription = room.name,
-                                size = 29.dp,
-                                iconSize = 15.dp,
-                                cornerRadius = 7.dp,
+                                size = 36.dp,
+                                iconSize = 19.dp,
+                                cornerRadius = 11.dp,
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -240,7 +159,7 @@ fun ProfileScreen(
                             }
                         }
                         if (index < uiState.rooms.lastIndex) {
-                            InsetHairlineDivider(startPadding = 57.dp)
+                            InsetHairlineDivider(startPadding = 64.dp)
                         }
                     }
                 }
@@ -249,38 +168,35 @@ fun ProfileScreen(
             item(key = "prefs_section") {
                 InsetGroupedSection(
                     header = stringResource(R.string.profile_preferences_heading),
-                    cornerRadius = 18.dp,
+                    cornerRadius = 22.dp,
                 ) {
                     PreferenceToggleRow(
                         title = "Haptic Feedback",
                         icon = TeilloIcons.Haptics,
-                        tileBgColor = colors.tileHoneyBg,
-                        iconTint = colors.tileHoneyInk,
+                        gradient = colors.candyHoney,
                         checked = uiState.preferences.hapticsEnabled,
                         onCheckedChange = { enabled ->
                             onUpdatePreferences { it.copy(hapticsEnabled = enabled) }
                         },
                         testTag = "switch_haptics",
                     )
-                    InsetHairlineDivider(startPadding = 57.dp)
+                    InsetHairlineDivider(startPadding = 64.dp)
                     PreferenceToggleRow(
                         title = "Check-Out Reminders",
                         icon = TeilloIcons.Bell,
-                        tileBgColor = colors.tileRedBg,
-                        iconTint = colors.systemRed,
+                        gradient = colors.candyLavender,
                         checked = uiState.preferences.checkOutReminders,
                         onCheckedChange = { enabled ->
                             onUpdatePreferences { it.copy(checkOutReminders = enabled) }
                         },
                         testTag = "switch_reminders",
                     )
-                    InsetHairlineDivider(startPadding = 57.dp)
+                    InsetHairlineDivider(startPadding = 64.dp)
                     PreferenceCycleRow(
                         title = "Daily Goal",
                         valueLabel = dailyGoalLabel,
                         icon = TeilloIcons.Timer,
-                        tileBgColor = colors.tileGreenBg,
-                        iconTint = colors.systemGreen,
+                        gradient = colors.candyMint,
                         onClick = {
                             onUpdatePreferences { prefs ->
                                 val nextGoal = when (prefs.dailyGoalMinutes) {
@@ -293,12 +209,11 @@ fun ProfileScreen(
                         },
                         testTag = "row_daily_goal",
                     )
-                    InsetHairlineDivider(startPadding = 57.dp)
+                    InsetHairlineDivider(startPadding = 64.dp)
                     PreferenceToggleRow(
-                        title = "Dark Appearance",
+                        title = if (isDarkActive) "Twilight Cove" else "Morning Breeze",
                         icon = TeilloIcons.Moon,
-                        tileBgColor = colors.tileIndigoBg,
-                        iconTint = colors.systemIndigo,
+                        gradient = colors.candySky,
                         checked = isDarkActive,
                         onCheckedChange = { enabled ->
                             onUpdatePreferences { it.copy(darkAppearanceOverride = enabled) }
@@ -311,10 +226,124 @@ fun ProfileScreen(
     }
 }
 
+/**
+ * Soft Aeolia sky-to-seafoam cloud profile card.
+ */
 @Composable
-private fun StatColumn(
+private fun CloudProfileCard(
+    profile: AttendeeProfile,
+    totalVisits: Int,
+    hoursDisplay: String,
+    streakDays: Int,
+) {
+    val colors = TeilloTheme.colors
+    val cardShape = RoundedCornerShape(26.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 10.dp,
+                shape = cardShape,
+                ambientColor = colors.cardShadow,
+                spotColor = colors.cardShadow,
+            )
+            .clip(cardShape)
+            .background(
+                brush = Brush.linearGradient(
+                    colors = listOf(colors.skyWashTint, colors.seaGlassTint),
+                ),
+            )
+            .border(
+                width = 1.dp,
+                color = colors.cardSpecularBorder,
+                shape = cardShape,
+            )
+            .padding(horizontal = 20.dp, vertical = 18.dp)
+            .testTag("profile_identity_card"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            GlossyAvatarBadge(
+                initials = profile.initials,
+                fullName = profile.fullName,
+                avatarUrl = profile.avatarUrl,
+                size = 56.dp,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = profile.fullName,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = "${profile.role} · ${profile.department}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                Text(
+                    text = "${profile.email} · ${profile.memberCode}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary,
+                )
+            }
+        }
+
+        InsetHairlineDivider(startPadding = 0.dp)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CloudStatColumn(
+                label = "Visits",
+                value = totalVisits.toString(),
+                valueColor = colors.candySky.textInk,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .width(0.75.dp)
+                    .height(28.dp)
+                    .background(colors.separator),
+            )
+            CloudStatColumn(
+                label = "Logged",
+                value = hoursDisplay,
+                valueColor = colors.candyMint.textInk,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .width(0.75.dp)
+                    .height(28.dp)
+                    .background(colors.separator),
+            )
+            CloudStatColumn(
+                label = "Streak",
+                value = "${streakDays}d",
+                valueColor = colors.candyCoral.textInk,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CloudStatColumn(
     label: String,
     value: String,
+    valueColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val colors = TeilloTheme.colors
@@ -325,10 +354,11 @@ private fun StatColumn(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall.copy(
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum",
             ),
-            color = colors.textPrimary,
+            color = valueColor,
         )
         Text(
             text = label,
@@ -343,8 +373,7 @@ private fun StatColumn(
 private fun PreferenceToggleRow(
     title: String,
     icon: ImageVector,
-    tileBgColor: Color,
-    iconTint: Color,
+    gradient: CandyGradient,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String,
@@ -353,19 +382,18 @@ private fun PreferenceToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 54.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SystemIconTile(
             icon = icon,
-            backgroundColor = tileBgColor,
-            iconTint = iconTint,
+            gradient = gradient,
             contentDescription = title,
-            size = 29.dp,
-            iconSize = 16.dp,
-            cornerRadius = 7.dp,
+            size = 36.dp,
+            iconSize = 19.dp,
+            cornerRadius = 11.dp,
         )
         Text(
             text = title,
@@ -386,8 +414,7 @@ private fun PreferenceCycleRow(
     title: String,
     valueLabel: String,
     icon: ImageVector,
-    tileBgColor: Color,
-    iconTint: Color,
+    gradient: CandyGradient,
     onClick: () -> Unit,
     testTag: String,
 ) {
@@ -395,7 +422,7 @@ private fun PreferenceCycleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 54.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag(testTag),
@@ -404,12 +431,11 @@ private fun PreferenceCycleRow(
     ) {
         SystemIconTile(
             icon = icon,
-            backgroundColor = tileBgColor,
-            iconTint = iconTint,
+            gradient = gradient,
             contentDescription = title,
-            size = 29.dp,
-            iconSize = 16.dp,
-            cornerRadius = 7.dp,
+            size = 36.dp,
+            iconSize = 19.dp,
+            cornerRadius = 11.dp,
         )
         Text(
             text = title,

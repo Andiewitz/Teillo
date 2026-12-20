@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -28,9 +31,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.attendance.AttendeeUiState
 import com.example.domain.attendance.LogFilter
@@ -40,9 +55,14 @@ import com.example.ui.components.CupertinoSegmentedBar
 import com.example.ui.components.InsetGroupedSection
 import com.example.ui.components.InsetHairlineDivider
 import com.example.ui.components.RoomLogRowCard
+import com.example.ui.components.WeeklyActivityCard
 import com.example.ui.icons.TeilloIcons
 import com.example.ui.theme.TeilloTheme
 
+/**
+ * Aeolia Logs (Tide Log): serene sky-washed history screen holding the calm
+ * coastal Weekly Breeze chart, room/status filters, and spacious daily groups.
+ */
 @Composable
 fun LogsScreen(
     uiState: AttendeeUiState,
@@ -58,6 +78,10 @@ fun LogsScreen(
 ) {
     val colors = TeilloTheme.colors
     var roomMenuExpanded by remember { mutableStateOf(false) }
+
+    val weeklyBars = remember(uiState.logs, nowMillis / 60_000L) {
+        uiState.weeklyActivityBars(nowMillis)
+    }
 
     val filteredLogs = remember(uiState.logs, selectedFilter, selectedRoomFilterId) {
         uiState.logs.filter { entry ->
@@ -98,60 +122,58 @@ fun LogsScreen(
                 .align(Alignment.TopCenter)
                 .testTag("logs_list"),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 14.dp,
-                bottom = 116.dp,
+                start = 22.dp,
+                end = 22.dp,
+                top = 12.dp,
+                bottom = 112.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(key = "logs_header") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.logs_title),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = colors.textPrimary,
-                    )
-
-                    CupertinoSegmentedBar(
-                        items = LogFilter.entries,
-                        selectedItem = selectedFilter,
-                        itemLabel = { it.label },
-                        onItemSelected = onSelectFilter,
-                        testTagPrefix = "log_filter",
-                    )
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = summaryText,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = colors.textSecondary,
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = stringResource(R.string.logs_title),
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontSize = 31.sp,
+                                    letterSpacing = (-0.5).sp,
+                                ),
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = summaryText,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = colors.textSecondary,
+                            )
+                        }
 
                         Box {
                             Row(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .clickable { roomMenuExpanded = true }
-                                    .padding(horizontal = 4.dp)
+                                    .padding(horizontal = 6.dp)
                                     .testTag("logs_room_filter_trigger"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 Text(
                                     text = activeRoomFilterName,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
                                     color = colors.accentBlue,
                                 )
                                 Icon(
@@ -168,12 +190,7 @@ fun LogsScreen(
                                 containerColor = colors.cardSurface,
                             ) {
                                 DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "All Rooms",
-                                            color = colors.textPrimary,
-                                        )
-                                    },
+                                    text = { Text("All Rooms", color = colors.textPrimary) },
                                     trailingIcon = if (selectedRoomFilterId == null) {
                                         {
                                             Icon(
@@ -192,12 +209,7 @@ fun LogsScreen(
                                 uiState.rooms.forEach { room ->
                                     val selected = selectedRoomFilterId == room.id
                                     DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = room.name,
-                                                color = colors.textPrimary,
-                                            )
-                                        },
+                                        text = { Text(room.name, color = colors.textPrimary) },
                                         trailingIcon = if (selected) {
                                             {
                                                 Icon(
@@ -217,50 +229,90 @@ fun LogsScreen(
                             }
                         }
                     }
+
+                    CupertinoSegmentedBar(
+                        items = LogFilter.entries,
+                        selectedItem = selectedFilter,
+                        itemLabel = { it.label },
+                        onItemSelected = onSelectFilter,
+                        testTagPrefix = "log_filter",
+                    )
                 }
+            }
+
+            // Calm coastal Weekly Breeze chart lives peacefully here instead of crowding Home
+            item(key = "logs_weekly_chart") {
+                WeeklyActivityCard(
+                    bars = weeklyBars,
+                    dailyGoalMinutes = uiState.preferences.dailyGoalMinutes,
+                    isCheckedIn = uiState.isCheckedIn,
+                )
             }
 
             if (filteredLogs.isEmpty()) {
                 item(key = "logs_empty") {
-                    InsetGroupedSection {
-                        Column(
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_mascot_idle_1797746321724),
+                            contentDescription = "Quiet cloud buddy",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                .size(144.dp)
+                                .graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    val radius = size.minDimension * 0.48f
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            0.0f to Color.Black,
+                                            0.60f to Color.Black,
+                                            0.88f to Color.Black.copy(alpha = 0.4f),
+                                            1.0f to Color.Transparent,
+                                            center = Offset(size.width / 2f, size.height / 2f),
+                                            radius = radius,
+                                        ),
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                },
+                        )
+                        Text(
+                            text = "Quiet tide right now",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = stringResource(R.string.logs_empty_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentBlueSoft)
+                                .clickable(onClick = onClearFilters)
+                                .padding(horizontal = 22.dp)
+                                .testTag("logs_clear_filters_button"),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = TeilloIcons.Logs,
-                                contentDescription = null,
-                                tint = colors.textTertiary,
-                                modifier = Modifier.size(24.dp),
-                            )
                             Text(
-                                text = stringResource(R.string.logs_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.textPrimary,
+                                text = stringResource(R.string.logs_clear_filters),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = colors.accentBlue,
                             )
-                            Text(
-                                text = stringResource(R.string.logs_empty_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clickable(onClick = onClearFilters)
-                                    .padding(horizontal = 12.dp)
-                                    .testTag("logs_clear_filters_button"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.logs_clear_filters),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = colors.accentBlue,
-                                )
-                            }
                         }
                     }
                 }
@@ -269,7 +321,14 @@ fun LogsScreen(
                     item(key = "group_$dateLabel") {
                         InsetGroupedSection(
                             header = dateLabel,
-                            cornerRadius = 18.dp,
+                            cornerRadius = 22.dp,
+                            headerTrailing = {
+                                Text(
+                                    text = if (entries.size == 1) "1 visit" else "${entries.size} visits",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary,
+                                )
+                            },
                         ) {
                             entries.forEachIndexed { index, entry ->
                                 RoomLogRowCard(
@@ -278,7 +337,7 @@ fun LogsScreen(
                                     onClick = { onOpenLogDetail(entry.id) },
                                 )
                                 if (index < entries.lastIndex) {
-                                    InsetHairlineDivider(startPadding = 60.dp)
+                                    InsetHairlineDivider(startPadding = 64.dp)
                                 }
                             }
                         }

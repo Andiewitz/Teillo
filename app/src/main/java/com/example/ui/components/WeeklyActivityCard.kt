@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -43,8 +47,9 @@ import com.example.ui.theme.TeilloMotion
 import com.example.ui.theme.TeilloTheme
 
 /**
- * Apple Health / Fitness inspired interactive 7-day bar chart.
- * Displays a dashed daily goal line and lets the user tap any day to inspect hours & visits.
+ * Calm coastal Weekly Breeze chart living inside a soft cloud-white card.
+ * Uses rounded sky-to-sea-glass columns with a gentle sunlit-sand goal line
+ * so data reads effortlessly without breaking Aeolia's airy pastel serenity.
  */
 @Composable
 fun WeeklyActivityCard(
@@ -61,23 +66,22 @@ fun WeeklyActivityCard(
     val averageMinutes = totalWeekMinutes / activeDaysCount
     val maxScaleMinutes = remember(bars, dailyGoalMinutes) {
         val peak = bars.maxOfOrNull { it.totalMinutes } ?: 0L
-        maxOf(peak, dailyGoalMinutes.toLong(), 60L) * 1.15f
+        maxOf(peak, dailyGoalMinutes.toLong(), 60L) * 1.18f
     }
     val goalFraction = (dailyGoalMinutes.toFloat() / maxScaleMinutes).coerceIn(0.1f, 0.95f)
     val selectedBar = selectedDayIndex?.let { bars.getOrNull(it) }
-    val activeAccentText = if (isCheckedIn) colors.statusPresent else colors.accentBlue
-    val activeBarBottom = if (isCheckedIn) colors.dialSageEnd else colors.dialSkyEnd
-    val activeBarTop = if (isCheckedIn) colors.dialSageStart else colors.dialSkyStart
 
     InsetGroupedSection(
         modifier = modifier.testTag("weekly_activity_card"),
-        header = "Weekly Activity",
-        cornerRadius = 18.dp,
+        header = "Weekly Breeze",
+        cornerRadius = 22.dp,
         headerTrailing = {
             Text(
                 text = "Goal ${TimeFormatters.formatMinutesSummary(dailyGoalMinutes.toLong())}",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textTertiary,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = colors.candyCoral.textInk,
             )
         },
     ) {
@@ -85,14 +89,14 @@ fun WeeklyActivityCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             AnimatedContent(
                 targetState = selectedBar,
                 transitionSpec = {
                     fadeIn(TeilloMotion.snappySpring()) togetherWith fadeOut(TeilloMotion.snappySpring())
                 },
-                label = "weekly_readout_swap",
+                label = "weekly_breeze_readout",
             ) { bar ->
                 if (bar != null) {
                     Row(
@@ -104,13 +108,13 @@ fun WeeklyActivityCard(
                             Text(
                                 text = bar.dateLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = activeAccentText,
+                                color = colors.candySky.textInk,
                             )
                             Text(
                                 text = TimeFormatters.formatMinutesSummary(bar.totalMinutes),
                                 style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
+                                    fontSize = 24.sp,
+                                    letterSpacing = (-0.4).sp,
                                     fontFeatureSettings = "tnum",
                                 ),
                                 color = colors.textPrimary,
@@ -137,8 +141,8 @@ fun WeeklyActivityCard(
                             Text(
                                 text = TimeFormatters.formatMinutesSummary(totalWeekMinutes),
                                 style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
+                                    fontSize = 24.sp,
+                                    letterSpacing = (-0.4).sp,
                                     fontFeatureSettings = "tnum",
                                 ),
                                 color = colors.textPrimary,
@@ -149,7 +153,7 @@ fun WeeklyActivityCard(
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFeatureSettings = "tnum",
                             ),
-                            color = colors.textSecondary,
+                            color = colors.candyMint.textInk,
                         )
                     }
                 }
@@ -158,13 +162,13 @@ fun WeeklyActivityCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(106.dp),
+                    .height(102.dp),
             ) {
-                val guideColor = colors.separator
+                val guideColor = colors.candyHoney.bottom.copy(alpha = 0.50f)
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = 24.dp),
+                        .padding(bottom = 26.dp),
                 ) {
                     val y = size.height * (1f - goalFraction)
                     drawLine(
@@ -187,13 +191,20 @@ fun WeeklyActivityCard(
                         } else {
                             bar.isToday
                         }
-                        val targetRatio = (bar.totalMinutes.toFloat() / maxScaleMinutes).coerceIn(0.06f, 1f)
+                        val barGradient = if (isHighlighted && isCheckedIn) {
+                            colors.candyMint
+                        } else if (isHighlighted) {
+                            colors.candySky
+                        } else {
+                            colors.candyTeal
+                        }
+                        val targetRatio = (bar.totalMinutes.toFloat() / maxScaleMinutes).coerceIn(0.10f, 1f)
                         val animatedRatio by animateFloatAsState(
                             targetValue = targetRatio,
                             animationSpec = TeilloMotion.snappySpring(),
-                            label = "bar_height_$index",
+                            label = "coastal_bar_$index",
                         )
-                        val metGoal = bar.totalMinutes >= dailyGoalMinutes
+                        val pillShape = RoundedCornerShape(10.dp)
 
                         Column(
                             modifier = Modifier
@@ -210,36 +221,63 @@ fun WeeklyActivityCard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(16.dp)
-                                    .height((78f * animatedRatio).dp)
-                                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
-                                    .background(
-                                        brush = when {
-                                            isHighlighted -> Brush.verticalGradient(
-                                                colors = listOf(activeBarTop, activeBarBottom),
+                                    .width(20.dp)
+                                    .height((68f * animatedRatio).dp)
+                                    .then(
+                                        if (isHighlighted) {
+                                            Modifier.shadow(
+                                                elevation = 6.dp,
+                                                shape = pillShape,
+                                                ambientColor = barGradient.glow.copy(alpha = 0.45f),
+                                                spotColor = barGradient.glow.copy(alpha = 0.45f),
                                             )
-                                            metGoal -> Brush.verticalGradient(
-                                                colors = listOf(
-                                                    colors.ambientButterGlow.copy(alpha = 0.9f),
-                                                    colors.tileHoneyBg,
-                                                ),
-                                            )
-                                            else -> Brush.verticalGradient(
-                                                colors = listOf(
-                                                    colors.segmentedTrack,
-                                                    colors.separator.copy(alpha = 0.85f),
-                                                ),
-                                            )
+                                        } else {
+                                            Modifier
                                         },
+                                    )
+                                    .clip(pillShape)
+                                    .background(
+                                        brush = Brush.verticalGradient(
+                                            colors = if (isHighlighted) {
+                                                listOf(barGradient.top, barGradient.bottom)
+                                            } else {
+                                                listOf(
+                                                    colors.ambientSky.copy(alpha = 0.70f),
+                                                    colors.ambientMint.copy(alpha = 0.65f),
+                                                )
+                                            },
+                                        ),
                                     ),
-                            )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(10.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.White.copy(alpha = 0.35f),
+                                                    Color.Transparent,
+                                                ),
+                                            ),
+                                        ),
+                                )
+                            }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = bar.dayInitial,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
                                 ),
-                                color = if (isHighlighted) colors.textPrimary else colors.textTertiary,
+                                color = if (isHighlighted) barGradient.textInk else colors.textTertiary,
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isHighlighted) barGradient.top else Color.Transparent),
                             )
                         }
                     }

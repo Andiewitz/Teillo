@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Teillo</string>
+    <string name="app_name">Teilo</string>
     <string name="home_subtitle">Ready when you are</string>
     <string name="home_subtitle_active">You are checked in</string>
     <string name="home_action_check_in">Tap to Check In</string>

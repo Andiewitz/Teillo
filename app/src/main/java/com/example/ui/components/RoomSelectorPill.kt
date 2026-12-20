@@ -150,12 +150,11 @@ fun RoomPickerSheet(
                     ) {
                         SystemIconTile(
                             icon = room.accent.systemIcon(),
-                            backgroundColor = room.accent.tileBackgroundColor(),
-                            iconTint = room.accent.systemColor(),
+                            gradient = room.accent.candyGradient(),
                             contentDescription = room.name,
-                            size = 30.dp,
-                            iconSize = 16.dp,
-                            cornerRadius = 7.dp,
+                            size = 36.dp,
+                            iconSize = 19.dp,
+                            cornerRadius = 11.dp,
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -184,7 +183,7 @@ fun RoomPickerSheet(
                         }
                     }
                     if (index < rooms.lastIndex) {
-                        InsetHairlineDivider(startPadding = 58.dp)
+                        InsetHairlineDivider(startPadding = 64.dp)
                     }
                 }
             }
